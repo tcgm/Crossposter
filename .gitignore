@@ -1,5 +1,6 @@
 node_modules
 out
+*.tsbuildinfo
 dist
 dist-electron
 release

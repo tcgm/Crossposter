@@ -44,6 +44,19 @@ export function registerIpcHandlers(): void {
     }
   })
 
+  // Best-effort "is this account signed in" check — we have no API to ask the
+  // platform directly, so this just looks at whether the account's isolated
+  // session has picked up any cookies at all. A freshly added account that's
+  // never been through login has none; one that has almost certainly does.
+  // Not a guarantee (a session could still be expired server-side) but a much
+  // better signal than "last posted" alone.
+  ipcMain.handle(IPC.accountsCheckSession, async (_e, accountId: string): Promise<boolean> => {
+    const account = getAccount(accountId)
+    if (!account) return false
+    const cookies = await session.fromPartition(account.partition).cookies.get({})
+    return cookies.length > 0
+  })
+
   // Shows the account's real login page (or compose page) embedded in the window,
   // at the bounds the renderer computed for its "session panel" placeholder <div>.
   ipcMain.handle(

@@ -51,14 +51,14 @@ export function RichTextEditor({ placeholder, richText, onChange, onDropFiles }:
   if (!editor) return <Box minH="180px" />
 
   return (
-    <Box borderWidth="1px" borderColor="gray.700" borderRadius="md" overflow="hidden">
+    <Box borderWidth="1px" borderColor="gray.700" borderRadius="lg" overflow="hidden">
       {richText && <Toolbar editor={editor} />}
       <Box
         className="cp-editor-wrap"
-        px={3}
-        py={2}
-        minH="180px"
-        maxH="360px"
+        px={4}
+        py={3}
+        minH="200px"
+        maxH="380px"
         overflowY="auto"
         cursor="text"
         onClick={(e) => {

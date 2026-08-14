@@ -8,17 +8,33 @@ import {
   FormLabel,
   HStack,
   Heading,
+  IconButton,
   Input,
   Text,
+  Tooltip,
   VStack,
+  Wrap,
+  WrapItem,
   useToast
 } from '@chakra-ui/react'
 import { useMemo, useRef, useState } from 'react'
-import type { Account, PlatformDef, PostDraft, PostImage, PostResult } from '@shared/types'
+import { FaList, FaThLarge } from 'react-icons/fa'
+import type { Account, PlatformDef, PostDraft, PostImage, PostResult, PostStatus } from '@shared/types'
 import { SessionPanel } from '../components/SessionPanel'
 import { RichTextEditor } from '../components/RichTextEditor'
 import { ImageDropzone } from '../components/ImageDropzone'
 import { DebugSnapshotModal } from '../components/DebugSnapshotModal'
+import { PlatformIcon } from '../components/PlatformIcon'
+import { AccountTile } from '../components/AccountTile'
+
+const STATUS_DOT_COLOR: Record<PostStatus, string> = {
+  idle: 'gray.500',
+  loading: 'blue.400',
+  filled: 'green.400',
+  error: 'red.400'
+}
+
+const VIEW_MODE_KEY = 'crossposter:composeViewMode'
 
 interface ComposerPageProps {
   accounts: Account[]
@@ -36,6 +52,14 @@ export function ComposerPage({ accounts, platforms }: ComposerPageProps): JSX.El
   const [reviewAccountId, setReviewAccountId] = useState<string | null>(null)
   const [pendingDraft, setPendingDraft] = useState<PostDraft | null>(null)
   const [snapshotAccountId, setSnapshotAccountId] = useState<string | null>(null)
+  const [viewMode, setViewMode] = useState<'list' | 'grid'>(
+    () => (localStorage.getItem(VIEW_MODE_KEY) as 'list' | 'grid') || 'list'
+  )
+
+  function changeViewMode(mode: 'list' | 'grid'): void {
+    setViewMode(mode)
+    localStorage.setItem(VIEW_MODE_KEY, mode)
+  }
 
   const platformOf = (id: string): PlatformDef | undefined => platforms.find((p) => p.id === id)
   const reviewAccount = accounts.find((a) => a.id === reviewAccountId) ?? null
@@ -112,8 +136,8 @@ export function ComposerPage({ accounts, platforms }: ComposerPageProps): JSX.El
   const hasContent = bodyText.trim().length > 0
 
   return (
-    <Flex gap={6} h="full">
-      <VStack align="stretch" spacing={4} w="420px" flexShrink={0} overflowY="auto">
+    <Flex gap={8} h="full">
+      <VStack align="stretch" spacing={6} w="440px" flexShrink={0} overflowY="auto" pr={1}>
         <Heading size="sm">Compose</Heading>
         <FormControl>
           <FormLabel fontSize="sm">Title (used only where the platform supports it)</FormLabel>
@@ -129,11 +153,11 @@ export function ComposerPage({ accounts, platforms }: ComposerPageProps): JSX.El
             }}
             onDropFiles={addDroppedFiles}
           />
-          <Text fontSize="xs" color="gray.500" mt={1}>
+          <Text fontSize="xs" color="gray.500" mt={2}>
             Formatting sends as-is to platforms that support it (Patreon); everywhere else it's flattened to plain
             text automatically.
           </Text>
-          <HStack justify="space-between" mt={1}>
+          <HStack justify="space-between" mt={2}>
             <Text fontSize="xs" color="gray.500">
               {tightestLimit ? `Tightest limit among selected: ${tightestLimit} chars` : 'No character limit for current selection'}
             </Text>
@@ -150,44 +174,134 @@ export function ComposerPage({ accounts, platforms }: ComposerPageProps): JSX.El
         </FormControl>
 
         <Box>
-          <FormLabel fontSize="sm">Send to</FormLabel>
-          <VStack align="stretch" spacing={2}>
-            {accounts.length === 0 && (
-              <Text fontSize="sm" color="gray.500">
-                Add an account on the Accounts tab first.
-              </Text>
-            )}
-            {accounts.map((account) => {
-              const platform = platformOf(account.platform)
-              const result = results[account.id]
-              return (
-                <HStack key={account.id} bg="gray.800" p={3} borderRadius="md" justify="space-between">
-                  <Checkbox isChecked={selected.has(account.id)} onChange={() => toggle(account.id)}>
-                    <HStack>
-                      <Badge bg={platform?.color} color="white">
-                        {platform?.name ?? account.platform}
-                      </Badge>
-                      <Text fontSize="sm">{account.label}</Text>
+          <HStack justify="space-between" mb={1}>
+            <FormLabel fontSize="sm" mb={0}>
+              Send to
+            </FormLabel>
+            <HStack spacing={0} bg="gray.800" borderRadius="md" p="2px">
+              <Tooltip label="List view" fontSize="xs">
+                <IconButton
+                  aria-label="List view"
+                  icon={<FaList size="0.75em" />}
+                  size="xs"
+                  variant={viewMode === 'list' ? 'solid' : 'ghost'}
+                  colorScheme={viewMode === 'list' ? 'teal' : 'gray'}
+                  onClick={() => changeViewMode('list')}
+                />
+              </Tooltip>
+              <Tooltip label="Icon tiles" fontSize="xs">
+                <IconButton
+                  aria-label="Icon tiles view"
+                  icon={<FaThLarge size="0.75em" />}
+                  size="xs"
+                  variant={viewMode === 'grid' ? 'solid' : 'ghost'}
+                  colorScheme={viewMode === 'grid' ? 'teal' : 'gray'}
+                  onClick={() => changeViewMode('grid')}
+                />
+              </Tooltip>
+            </HStack>
+          </HStack>
+
+          {accounts.length === 0 && (
+            <Text fontSize="sm" color="gray.500">
+              Add an account on the Accounts tab first.
+            </Text>
+          )}
+
+          {accounts.length > 0 && viewMode === 'list' && (
+            <VStack align="stretch" spacing={3}>
+              {accounts.map((account) => {
+                const platform = platformOf(account.platform)
+                const result = results[account.id]
+                const isSelected = selected.has(account.id)
+                return (
+                  <HStack
+                    key={account.id}
+                    bg="gray.800"
+                    p={3}
+                    borderRadius="lg"
+                    justify="space-between"
+                    borderWidth="1px"
+                    borderColor={isSelected ? 'teal.400' : 'transparent'}
+                    cursor="pointer"
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => toggle(account.id)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault()
+                        toggle(account.id)
+                      }
+                    }}
+                    _hover={{ bg: 'gray.700' }}
+                  >
+                    <HStack spacing={3} minW={0}>
+                      <Checkbox isChecked={isSelected} pointerEvents="none" tabIndex={-1} />
+                      <PlatformIcon platform={account.platform} color={platform?.color} />
+                      <Box minW={0}>
+                        <Text fontSize="sm" fontWeight="medium" noOfLines={1}>
+                          {account.label}
+                        </Text>
+                        <Text fontSize="xs" color="gray.500">
+                          {platform?.name ?? account.platform}
+                        </Text>
+                      </Box>
                     </HStack>
-                  </Checkbox>
-                  <HStack>
-                    {result && <StatusBadge result={result} />}
-                    {result?.debugSnapshot && (
-                      <Button size="xs" variant="ghost" onClick={() => setSnapshotAccountId(account.id)}>
-                        View page info
+                    <HStack spacing={2} onClick={(e) => e.stopPropagation()}>
+                      {result && <StatusBadge result={result} />}
+                      {result?.debugSnapshot && (
+                        <Button size="xs" variant="ghost" onClick={() => setSnapshotAccountId(account.id)}>
+                          View page info
+                        </Button>
+                      )}
+                      <Button
+                        size="xs"
+                        variant="outline"
+                        onClick={() => sendToAccount(account)}
+                        isDisabled={!hasContent}
+                      >
+                        Fill
                       </Button>
-                    )}
-                    <Button size="xs" variant="outline" onClick={() => sendToAccount(account)} isDisabled={!hasContent}>
-                      Fill
-                    </Button>
+                    </HStack>
                   </HStack>
-                </HStack>
-              )
-            })}
-          </VStack>
+                )
+              })}
+            </VStack>
+          )}
+
+          {accounts.length > 0 && viewMode === 'grid' && (
+            <Wrap spacing={3}>
+              {accounts.map((account) => {
+                const platform = platformOf(account.platform)
+                const result = results[account.id]
+                return (
+                  <WrapItem key={account.id}>
+                    <AccountTile
+                      account={account}
+                      platform={platform}
+                      selected={selected.has(account.id)}
+                      onToggle={() => toggle(account.id)}
+                      corner={
+                        result ? (
+                          <Tooltip label={result.message} fontSize="xs">
+                            <Box boxSize="8px" borderRadius="full" bg={STATUS_DOT_COLOR[result.status]} />
+                          </Tooltip>
+                        ) : undefined
+                      }
+                    />
+                  </WrapItem>
+                )
+              })}
+            </Wrap>
+          )}
         </Box>
 
-        <Button colorScheme="teal" isDisabled={selectedAccounts.length === 0 || !hasContent} onClick={sendToSelected}>
+        <Button
+          colorScheme="teal"
+          size="lg"
+          isDisabled={selectedAccounts.length === 0 || !hasContent}
+          onClick={sendToSelected}
+        >
           Send to {selectedAccounts.length || ''} selected account{selectedAccounts.length === 1 ? '' : 's'}
         </Button>
       </VStack>
@@ -202,7 +316,15 @@ export function ComposerPage({ accounts, platforms }: ComposerPageProps): JSX.El
             onShown={handleShown}
           />
         ) : (
-          <Flex h="full" align="center" justify="center" color="gray.500" borderWidth="1px" borderColor="gray.800" borderRadius="md">
+          <Flex
+            h="full"
+            align="center"
+            justify="center"
+            color="gray.500"
+            borderWidth="1px"
+            borderColor="gray.800"
+            borderRadius="lg"
+          >
             <Text fontSize="sm" textAlign="center" px={8}>
               After you fill a draft in, its real compose page opens here — review it and click Post yourself,
               on the actual site.

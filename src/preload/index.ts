@@ -7,7 +7,8 @@ const api = {
     list: (): Promise<Account[]> => ipcRenderer.invoke(IPC.accountsList),
     add: (platform: PlatformId, label: string): Promise<Account> =>
       ipcRenderer.invoke(IPC.accountsAdd, platform, label),
-    remove: (accountId: string): Promise<void> => ipcRenderer.invoke(IPC.accountsRemove, accountId)
+    remove: (accountId: string): Promise<void> => ipcRenderer.invoke(IPC.accountsRemove, accountId),
+    checkSession: (accountId: string): Promise<boolean> => ipcRenderer.invoke(IPC.accountsCheckSession, accountId)
   },
   platforms: {
     list: (): Promise<PlatformDef[]> => ipcRenderer.invoke(IPC.platformsList)
@@ -27,6 +28,15 @@ const api = {
     // documented replacement for turning a renderer-side dropped/picked File
     // back into a real filesystem path we can hand to CDP later.
     getPathForFile: (file: File): string => webUtils.getPathForFile(file)
+  },
+  tray: {
+    // Fires when the tray's "New Post" action is used, so the renderer can jump
+    // to the Compose tab. Returns an unsubscribe function.
+    onNewPost: (callback: () => void): (() => void) => {
+      const listener = (): void => callback()
+      ipcRenderer.on(IPC.trayNewPost, listener)
+      return () => ipcRenderer.removeListener(IPC.trayNewPost, listener)
+    }
   }
 }
 

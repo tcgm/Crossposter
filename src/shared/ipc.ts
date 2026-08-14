@@ -3,9 +3,13 @@ export const IPC = {
   accountsList: 'accounts:list',
   accountsAdd: 'accounts:add',
   accountsRemove: 'accounts:remove',
+  accountsCheckSession: 'accounts:checkSession',
   platformsList: 'platforms:list',
   viewShow: 'view:show',
   viewSetBounds: 'view:setBounds',
   viewHide: 'view:hide',
-  postFillDraft: 'post:fillDraft'
+  postFillDraft: 'post:fillDraft',
+  // Main → renderer only (no invoke/handle pair): fired when the tray's "New
+  // Post" action is used.
+  trayNewPost: 'tray:new-post'
 } as const

@@ -61,8 +61,8 @@ export function SessionPanel({ account, mode, platformName, onClose, onShown }: 
   if (!account) return null
 
   return (
-    <Flex direction="column" h="full" borderWidth="1px" borderColor="gray.700" borderRadius="md" overflow="hidden">
-      <HStack justify="space-between" px={3} py={2} bg="gray.800" borderBottomWidth="1px" borderColor="gray.700">
+    <Flex direction="column" h="full" borderWidth="1px" borderColor="gray.700" borderRadius="lg" overflow="hidden">
+      <HStack justify="space-between" px={4} py={3} bg="gray.800" borderBottomWidth="1px" borderColor="gray.700">
         <Text fontSize="sm" color="gray.300">
           {mode === 'login' ? 'Signed-in session' : 'Review & post'} — {platformName} · {account.label}
         </Text>
