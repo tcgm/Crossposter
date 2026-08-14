@@ -1,0 +1,144 @@
+import { ipcMain, session } from 'electron'
+import { IPC } from '../shared/ipc'
+import type { Account, PlatformId, PostDraft, PostResult } from '../shared/types'
+import { addAccount, getAccount, listAccounts, removeAccount, touchAccountPosted } from './accountStore'
+import { PLATFORM_LIST, getPlatform } from './platforms'
+import {
+  attachFilesToInput,
+  captureDebugSnapshot,
+  destroyViewForPartition,
+  hideActiveView,
+  navigateAndWait,
+  runScriptInPartition,
+  setViewBounds,
+  showAccountView,
+  waitForSelectors
+} from './viewManager'
+
+export function registerIpcHandlers(): void {
+  ipcMain.handle(IPC.accountsList, (): Account[] => listAccounts())
+
+  ipcMain.handle(IPC.platformsList, () =>
+    PLATFORM_LIST.map(({ id, name, color, maxChars, supportsImages, supportsTitle, supportsRichText }) => ({
+      id,
+      name,
+      color,
+      maxChars,
+      supportsImages,
+      supportsTitle,
+      supportsRichText
+    }))
+  )
+
+  ipcMain.handle(IPC.accountsAdd, (_e, platform: PlatformId, label: string): Account => {
+    getPlatform(platform) // throws on unknown id
+    return addAccount(platform, label)
+  })
+
+  ipcMain.handle(IPC.accountsRemove, async (_e, accountId: string): Promise<void> => {
+    const account = getAccount(accountId)
+    removeAccount(accountId)
+    if (account) {
+      destroyViewForPartition(account.partition)
+      await session.fromPartition(account.partition).clearStorageData()
+    }
+  })
+
+  // Shows the account's real login page (or compose page) embedded in the window,
+  // at the bounds the renderer computed for its "session panel" placeholder <div>.
+  ipcMain.handle(
+    IPC.viewShow,
+    (_e, accountId: string, mode: 'login' | 'compose', bounds: Electron.Rectangle) => {
+      const account = getAccount(accountId)
+      if (!account) throw new Error('Account not found')
+      const platform = getPlatform(account.platform)
+      const url = mode === 'login' ? platform.loginUrl : platform.composeUrl
+      showAccountView(account.partition, url, bounds)
+    }
+  )
+
+  ipcMain.handle(IPC.viewSetBounds, (_e, bounds: Electron.Rectangle) => setViewBounds(bounds))
+
+  ipcMain.handle(IPC.viewHide, () => hideActiveView())
+
+  // Assumes the renderer has already shown the account's compose view (view:show
+  // with mode "compose") so the right URL is attached and on screen. This handler
+  // just waits for the SPA to mount and injects the platform's fill script — it
+  // never auto-submits, the embedded view stays visible so the user makes the final
+  // "Post" click themselves, on the real site, in the real DOM.
+  ipcMain.handle(IPC.postFillDraft, async (_e, accountId: string, draft: PostDraft): Promise<PostResult> => {
+    const account = getAccount(accountId)
+    if (!account) return { accountId, status: 'error', message: 'Account not found' }
+    const platform = getPlatform(account.platform)
+
+    try {
+      if (platform.buildComposeUrl) {
+        // The site itself parses the URL and fills its own composer — no DOM
+        // guessing needed, so we just navigate and let it happen.
+        await navigateAndWait(account.partition, platform.buildComposeUrl(draft))
+
+        // Electron's "page loaded" only covers the initial document — it says
+        // nothing about how long the SPA's own hydration takes after that, and
+        // that gap is exactly what caused a slow-loading composer to read as a
+        // false-positive "filled". Actually wait for the composer to exist.
+        if (platform.readySelectors?.length) {
+          const ready = await waitForSelectors(account.partition, platform.readySelectors, 18000)
+          if (!ready) {
+            return {
+              accountId,
+              status: 'error',
+              message: 'The compose page never finished loading in time. Check your connection and try again.',
+              debugSnapshot: await captureDebugSnapshot(account.partition)
+            }
+          }
+        }
+      } else {
+        // Give the SPA a moment to mount before we start polling for the compose box.
+        await new Promise((r) => setTimeout(r, 600))
+        const raw = await runScriptInPartition(account.partition, platform.buildFillScript(draft))
+        const result = JSON.parse(raw) as { ok: boolean; error?: string }
+        if (!result.ok) {
+          return {
+            accountId,
+            status: 'error',
+            message: result.error ?? 'Fill script failed',
+            debugSnapshot: await captureDebugSnapshot(account.partition)
+          }
+        }
+      }
+
+      let imageWarning: string | undefined
+      let debugSnapshot: string | undefined
+      if (draft.images.length > 0) {
+        try {
+          await attachFilesToInput(account.partition, draft.images.map((img) => img.path), {
+            inputSelectors: platform.imageInputSelectors,
+            triggerSelectors: platform.imageTriggerSelectors
+          })
+        } catch (err) {
+          // Text landed fine even if images didn't — surface it as a warning, not
+          // a hard failure, since the user still has a usable draft to review.
+          imageWarning = err instanceof Error ? err.message : String(err)
+          debugSnapshot = await captureDebugSnapshot(account.partition)
+        }
+      }
+
+      touchAccountPosted(accountId)
+      return {
+        accountId,
+        status: imageWarning ? 'error' : 'filled',
+        message: imageWarning
+          ? `Text filled, but images failed: ${imageWarning}`
+          : 'Draft filled in — review and click Post on the site.',
+        debugSnapshot
+      }
+    } catch (err) {
+      return {
+        accountId,
+        status: 'error',
+        message: err instanceof Error ? err.message : String(err),
+        debugSnapshot: await captureDebugSnapshot(account.partition)
+      }
+    }
+  })
+}

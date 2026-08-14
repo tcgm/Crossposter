@@ -1,0 +1,35 @@
+import { contextBridge, ipcRenderer, webUtils } from 'electron'
+import { IPC } from '../shared/ipc'
+import type { Account, PlatformDef, PlatformId, PostDraft, PostResult } from '../shared/types'
+
+const api = {
+  accounts: {
+    list: (): Promise<Account[]> => ipcRenderer.invoke(IPC.accountsList),
+    add: (platform: PlatformId, label: string): Promise<Account> =>
+      ipcRenderer.invoke(IPC.accountsAdd, platform, label),
+    remove: (accountId: string): Promise<void> => ipcRenderer.invoke(IPC.accountsRemove, accountId)
+  },
+  platforms: {
+    list: (): Promise<PlatformDef[]> => ipcRenderer.invoke(IPC.platformsList)
+  },
+  view: {
+    show: (accountId: string, mode: 'login' | 'compose', bounds: Electron.Rectangle): Promise<void> =>
+      ipcRenderer.invoke(IPC.viewShow, accountId, mode, bounds),
+    setBounds: (bounds: Electron.Rectangle): Promise<void> => ipcRenderer.invoke(IPC.viewSetBounds, bounds),
+    hide: (): Promise<void> => ipcRenderer.invoke(IPC.viewHide)
+  },
+  post: {
+    fillDraft: (accountId: string, draft: PostDraft): Promise<PostResult> =>
+      ipcRenderer.invoke(IPC.postFillDraft, accountId, draft)
+  },
+  files: {
+    // File.path was deprecated/removed from the DOM File type — this is the
+    // documented replacement for turning a renderer-side dropped/picked File
+    // back into a real filesystem path we can hand to CDP later.
+    getPathForFile: (file: File): string => webUtils.getPathForFile(file)
+  }
+}
+
+export type CrossposterApi = typeof api
+
+contextBridge.exposeInMainWorld('api', api)
