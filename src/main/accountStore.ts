@@ -1,6 +1,6 @@
 import Store from 'electron-store'
 import { randomUUID } from 'crypto'
-import type { Account, PlatformId } from '../shared/types'
+import type { Account, DiscordChannel, PlatformId } from '../shared/types'
 
 interface StoreShape {
   accounts: Account[]
@@ -49,4 +49,23 @@ export function touchAccountPosted(id: string): void {
     acct.lastPostedAt = Date.now()
     store.set('accounts', accounts)
   }
+}
+
+export function addChannel(accountId: string, label: string, url: string): Account | undefined {
+  const accounts = listAccounts()
+  const acct = accounts.find((a) => a.id === accountId)
+  if (!acct) return undefined
+  const channel: DiscordChannel = { id: randomUUID().slice(0, 10), label: label.trim() || url, url: url.trim() }
+  acct.channels = [...(acct.channels ?? []), channel]
+  store.set('accounts', accounts)
+  return acct
+}
+
+export function removeChannel(accountId: string, channelId: string): Account | undefined {
+  const accounts = listAccounts()
+  const acct = accounts.find((a) => a.id === accountId)
+  if (!acct) return undefined
+  acct.channels = (acct.channels ?? []).filter((c) => c.id !== channelId)
+  store.set('accounts', accounts)
+  return acct
 }

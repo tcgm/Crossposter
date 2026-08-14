@@ -24,6 +24,7 @@ export const bluesky: PlatformAdapter = {
   supportsImages: true,
   supportsTitle: false,
   supportsRichText: false,
+  supportsChannels: false,
   // Bluesky's web app builds its file input on demand (via a web image-picker
   // library) only once you click "Add media" — there's no static input sitting
   // in the DOM beforehand, so the real selector list is imageTriggerSelectors.

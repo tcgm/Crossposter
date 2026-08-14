@@ -67,6 +67,18 @@ export function getViewForPartition(partition: string): BrowserView | undefined 
   return viewPool.get(partition)
 }
 
+/**
+ * Reads back whatever the account's embedded view is actually showing right
+ * now — used so the user can navigate to a Discord channel themselves in the
+ * login/session view and add exactly that page as a channel, rather than
+ * having to go copy a link from Discord's own UI.
+ */
+export function getCurrentPageInfo(partition: string): { url: string; title: string } | undefined {
+  const view = viewPool.get(partition)
+  if (!view) return undefined
+  return { url: view.webContents.getURL(), title: view.webContents.getTitle() }
+}
+
 export async function runScriptInPartition(partition: string, script: string): Promise<string> {
   const view = viewPool.get(partition)
   if (!view) throw new Error('No active view for this account. Open it first.')

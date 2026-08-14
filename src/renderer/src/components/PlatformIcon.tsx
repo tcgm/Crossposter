@@ -1,5 +1,5 @@
 import { Flex, type FlexProps } from '@chakra-ui/react'
-import { FaXTwitter, FaPatreon } from 'react-icons/fa6'
+import { FaXTwitter, FaPatreon, FaDiscord } from 'react-icons/fa6'
 import { SiBluesky } from 'react-icons/si'
 import type { IconType } from 'react-icons'
 import type { PlatformId } from '@shared/types'
@@ -7,7 +7,8 @@ import type { PlatformId } from '@shared/types'
 const ICONS: Record<PlatformId, IconType> = {
   twitter: FaXTwitter,
   patreon: FaPatreon,
-  bluesky: SiBluesky
+  bluesky: SiBluesky,
+  discord: FaDiscord
 }
 
 interface PlatformIconProps extends Omit<FlexProps, 'boxSize'> {

@@ -10,10 +10,19 @@ interface AccountCardProps {
   signedIn: boolean | undefined
   onToggleOpen: () => void
   onRemove: () => void
+  /** Only relevant when platform.supportsChannels (Discord). */
+  onManageChannels?: () => void
 }
 
 /** A card-tile for one account — the Accounts-tab counterpart to the compose grid's AccountTile, with room for status and actions. */
-export function AccountCard({ account, platform, signedIn, onToggleOpen, onRemove }: AccountCardProps): JSX.Element {
+export function AccountCard({
+  account,
+  platform,
+  signedIn,
+  onToggleOpen,
+  onRemove,
+  onManageChannels
+}: AccountCardProps): JSX.Element {
   return (
     <Box
       w="180px"
@@ -93,6 +102,21 @@ export function AccountCard({ account, platform, signedIn, onToggleOpen, onRemov
         >
           {signedIn ? 'View' : 'Log in'}
         </Button>
+
+        {platform?.supportsChannels && (
+          <Button
+            size="xs"
+            variant="ghost"
+            onClick={(e) => {
+              e.stopPropagation()
+              onManageChannels?.()
+            }}
+          >
+            {(account.channels?.length ?? 0) === 1
+              ? '1 channel'
+              : `${account.channels?.length ?? 0} channels`}
+          </Button>
+        )}
       </VStack>
     </Box>
   )

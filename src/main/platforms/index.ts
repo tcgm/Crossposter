@@ -3,11 +3,13 @@ import type { PlatformAdapter } from './types'
 import { patreon } from './patreon'
 import { bluesky } from './bluesky'
 import { twitter } from './twitter'
+import { discord } from './discord'
 
 export const PLATFORMS: Record<PlatformId, PlatformAdapter> = {
   patreon,
   bluesky,
-  twitter
+  twitter,
+  discord
 }
 
 export const PLATFORM_LIST = Object.values(PLATFORMS)

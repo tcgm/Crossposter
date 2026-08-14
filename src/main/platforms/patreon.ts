@@ -27,6 +27,7 @@ export const patreon: PlatformAdapter = {
   supportsTitle: true,
   // Patreon's body editor is ProseMirror — it understands formatted paste input.
   supportsRichText: true,
+  supportsChannels: false,
   imageInputSelectors: [
     '[data-tag="post-editor"] input[type="file"]',
     'input[type="file"][accept*="image"]',

@@ -19,6 +19,7 @@ export const twitter: PlatformAdapter = {
   supportsImages: true,
   supportsTitle: false,
   supportsRichText: false,
+  supportsChannels: false,
   imageInputSelectors: [
     'input[data-testid="fileInput"]',
     'input[type="file"][accept*="image"]',

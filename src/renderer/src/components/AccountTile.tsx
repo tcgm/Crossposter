@@ -9,10 +9,12 @@ interface AccountTileProps {
   onToggle: () => void
   /** Small overlay in the corner — e.g. a fill-status dot. */
   corner?: React.ReactNode
+  /** Overrides account.label — used for per-channel tiles (Discord). */
+  label?: string
 }
 
 /** A square, selectable platform tile — the grid-view counterpart to the list row. */
-export function AccountTile({ account, platform, selected, onToggle, corner }: AccountTileProps): JSX.Element {
+export function AccountTile({ account, platform, selected, onToggle, corner, label }: AccountTileProps): JSX.Element {
   return (
     <Box
       position="relative"
@@ -43,7 +45,7 @@ export function AccountTile({ account, platform, selected, onToggle, corner }: A
       <VStack spacing={2}>
         <PlatformIcon platform={account.platform} color={platform?.color} boxSize="40px" />
         <Text fontSize="xs" fontWeight="medium" noOfLines={1} maxW="100%">
-          {account.label}
+          {label ?? account.label}
         </Text>
       </VStack>
     </Box>

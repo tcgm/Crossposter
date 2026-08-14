@@ -8,16 +8,22 @@ const api = {
     add: (platform: PlatformId, label: string): Promise<Account> =>
       ipcRenderer.invoke(IPC.accountsAdd, platform, label),
     remove: (accountId: string): Promise<void> => ipcRenderer.invoke(IPC.accountsRemove, accountId),
-    checkSession: (accountId: string): Promise<boolean> => ipcRenderer.invoke(IPC.accountsCheckSession, accountId)
+    checkSession: (accountId: string): Promise<boolean> => ipcRenderer.invoke(IPC.accountsCheckSession, accountId),
+    addChannel: (accountId: string, label: string, url: string): Promise<Account | undefined> =>
+      ipcRenderer.invoke(IPC.accountsAddChannel, accountId, label, url),
+    removeChannel: (accountId: string, channelId: string): Promise<Account | undefined> =>
+      ipcRenderer.invoke(IPC.accountsRemoveChannel, accountId, channelId)
   },
   platforms: {
     list: (): Promise<PlatformDef[]> => ipcRenderer.invoke(IPC.platformsList)
   },
   view: {
-    show: (accountId: string, mode: 'login' | 'compose', bounds: Electron.Rectangle): Promise<void> =>
-      ipcRenderer.invoke(IPC.viewShow, accountId, mode, bounds),
+    show: (accountId: string, mode: 'login' | 'compose', bounds: Electron.Rectangle, overrideUrl?: string): Promise<void> =>
+      ipcRenderer.invoke(IPC.viewShow, accountId, mode, bounds, overrideUrl),
     setBounds: (bounds: Electron.Rectangle): Promise<void> => ipcRenderer.invoke(IPC.viewSetBounds, bounds),
-    hide: (): Promise<void> => ipcRenderer.invoke(IPC.viewHide)
+    hide: (): Promise<void> => ipcRenderer.invoke(IPC.viewHide),
+    getCurrentPage: (accountId: string): Promise<{ url: string; title: string } | undefined> =>
+      ipcRenderer.invoke(IPC.viewGetCurrentPage, accountId)
   },
   post: {
     fillDraft: (accountId: string, draft: PostDraft): Promise<PostResult> =>

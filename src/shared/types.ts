@@ -1,6 +1,6 @@
 // Types shared between main, preload, and renderer processes.
 
-export type PlatformId = 'patreon' | 'bluesky' | 'twitter'
+export type PlatformId = 'patreon' | 'bluesky' | 'twitter' | 'discord'
 
 export interface PlatformDef {
   id: PlatformId
@@ -14,6 +14,16 @@ export interface PlatformDef {
   supportsTitle: boolean
   /** Composer accepts formatted (bold/italic/lists/links) content, not just plain text. */
   supportsRichText: boolean
+  /** True for platforms where one account fans out to multiple send targets (Discord: channels). */
+  supportsChannels: boolean
+}
+
+export interface DiscordChannel {
+  id: string
+  /** User-facing label, e.g. "#general" or "Announcements". */
+  label: string
+  /** A channel link, e.g. https://discord.com/channels/<guildId>/<channelId> */
+  url: string
 }
 
 export interface Account {
@@ -25,6 +35,8 @@ export interface Account {
   partition: string
   createdAt: number
   lastPostedAt?: number
+  /** Only meaningful when platform.supportsChannels (Discord) — one login, many send targets. */
+  channels?: DiscordChannel[]
 }
 
 export interface PostImage {

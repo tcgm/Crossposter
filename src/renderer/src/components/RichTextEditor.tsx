@@ -1,4 +1,18 @@
-import { Box, HStack, IconButton, Tooltip } from '@chakra-ui/react'
+import {
+  Box,
+  Button,
+  HStack,
+  IconButton,
+  Input,
+  Modal,
+  ModalBody,
+  ModalCloseButton,
+  ModalContent,
+  ModalFooter,
+  ModalHeader,
+  ModalOverlay,
+  Tooltip
+} from '@chakra-ui/react'
 import {
   FaBold,
   FaItalic,
@@ -12,15 +26,34 @@ import { EditorContent, useEditor, type Editor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import Link from '@tiptap/extension-link'
 import Placeholder from '@tiptap/extension-placeholder'
+import { useState } from 'react'
+
 interface RichTextEditorProps {
   placeholder?: string
   /** Rich-text (HTML) editing when true; a single-paragraph plain-text box otherwise. */
   richText: boolean
   onChange: (html: string, plainText: string) => void
   onDropFiles?: (files: File[]) => void
+  /** Fires when the Link modal opens/closes — a parent showing an embedded
+   * BrowserView elsewhere on the page (which always paints above regular web
+   * content) can use this to hide it while the modal is up. */
+  onLinkModalChange?: (open: boolean) => void
 }
 
-export function RichTextEditor({ placeholder, richText, onChange, onDropFiles }: RichTextEditorProps): JSX.Element {
+export function RichTextEditor({
+  placeholder,
+  richText,
+  onChange,
+  onDropFiles,
+  onLinkModalChange
+}: RichTextEditorProps): JSX.Element {
+  const [linkModalOpen, setLinkModalOpenState] = useState(false)
+  function setLinkModalOpen(open: boolean): void {
+    setLinkModalOpenState(open)
+    onLinkModalChange?.(open)
+  }
+  const [linkValue, setLinkValue] = useState('')
+
   const editor = useEditor({
     extensions: [
       StarterKit.configure({
@@ -49,10 +82,28 @@ export function RichTextEditor({ placeholder, richText, onChange, onDropFiles }:
   })
 
   if (!editor) return <Box minH="180px" />
+  // TS narrowing from the guard above doesn't flow into nested function
+  // declarations below — capture a non-null local instead.
+  const activeEditor = editor
+
+  function openLinkModal(): void {
+    setLinkValue((activeEditor.getAttributes('link').href as string | undefined) ?? '')
+    setLinkModalOpen(true)
+  }
+
+  function applyLink(): void {
+    const url = linkValue.trim()
+    if (url === '') {
+      activeEditor.chain().focus().unsetLink().run()
+    } else {
+      activeEditor.chain().focus().extendMarkRange('link').setLink({ href: url }).run()
+    }
+    setLinkModalOpen(false)
+  }
 
   return (
     <Box borderWidth="1px" borderColor="gray.700" borderRadius="lg" overflow="hidden">
-      {richText && <Toolbar editor={editor} />}
+      {richText && <Toolbar editor={editor} onOpenLink={openLinkModal} />}
       <Box
         className="cp-editor-wrap"
         px={4}
@@ -90,11 +141,38 @@ export function RichTextEditor({ placeholder, richText, onChange, onDropFiles }:
       >
         <EditorContent editor={editor} />
       </Box>
+
+      <Modal isOpen={linkModalOpen} onClose={() => setLinkModalOpen(false)} size="sm">
+        <ModalOverlay />
+        <ModalContent bg="gray.800">
+          <ModalHeader fontSize="md">Link URL</ModalHeader>
+          <ModalCloseButton />
+          <ModalBody>
+            <Input
+              value={linkValue}
+              onChange={(e) => setLinkValue(e.target.value)}
+              placeholder="https://"
+              autoFocus
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') applyLink()
+              }}
+            />
+          </ModalBody>
+          <ModalFooter>
+            <Button variant="ghost" mr={2} onClick={() => setLinkModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button colorScheme="teal" onClick={applyLink}>
+              {linkValue.trim() === '' ? 'Remove link' : 'Apply'}
+            </Button>
+          </ModalFooter>
+        </ModalContent>
+      </Modal>
     </Box>
   )
 }
 
-function Toolbar({ editor }: { editor: Editor }): JSX.Element {
+function Toolbar({ editor, onOpenLink }: { editor: Editor; onOpenLink: () => void }): JSX.Element {
   const buttons: Array<{
     label: string
     icon: JSX.Element
@@ -141,16 +219,7 @@ function Toolbar({ editor }: { editor: Editor }): JSX.Element {
       label: 'Link',
       icon: <FaLink />,
       isActive: editor.isActive('link'),
-      onClick: () => {
-        const existing = editor.getAttributes('link').href as string | undefined
-        const url = window.prompt('Link URL', existing ?? 'https://')
-        if (url === null) return
-        if (url === '') {
-          editor.chain().focus().unsetLink().run()
-        } else {
-          editor.chain().focus().extendMarkRange('link').setLink({ href: url }).run()
-        }
-      }
+      onClick: onOpenLink
     }
   ]
 

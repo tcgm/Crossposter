@@ -18,6 +18,8 @@ import type { Account, PlatformDef, PlatformId } from '@shared/types'
 import { SessionPanel } from '../components/SessionPanel'
 import { PlatformIcon } from '../components/PlatformIcon'
 import { AccountCard } from '../components/AccountCard'
+import { ChannelsModal } from '../components/ChannelsModal'
+import { AddChannelModal } from '../components/AddChannelModal'
 
 interface AccountsPageProps {
   accounts: Account[]
@@ -31,6 +33,10 @@ export function AccountsPage({ accounts, platforms, onAccountsChanged }: Account
   const [label, setLabel] = useState('')
   const [openAccountId, setOpenAccountId] = useState<string | null>(null)
   const [sessionStatus, setSessionStatus] = useState<Record<string, boolean>>({})
+  const [channelsAccountId, setChannelsAccountId] = useState<string | null>(null)
+  const [channelCapture, setChannelCapture] = useState<{ accountId: string; url: string; suggested: string } | null>(
+    null
+  )
 
   useEffect(() => {
     if (platforms.length && !platformId) setPlatformId(platforms[0].id)
@@ -52,6 +58,7 @@ export function AccountsPage({ accounts, platforms, onAccountsChanged }: Account
 
   const platformOf = (id: PlatformId): PlatformDef | undefined => platforms.find((p) => p.id === id)
   const openAccount = accounts.find((a) => a.id === openAccountId) ?? null
+  const channelsAccount = accounts.find((a) => a.id === channelsAccountId) ?? null
 
   async function handleAdd(): Promise<void> {
     if (!platformId) return
@@ -70,6 +77,25 @@ export function AccountsPage({ accounts, platforms, onAccountsChanged }: Account
   function closePanel(accountId: string): void {
     setOpenAccountId(null)
     refreshSessionStatus([accountId])
+  }
+
+  async function handleAddCurrentChannel(account: Account): Promise<void> {
+    const page = await window.api.view.getCurrentPage(account.id)
+    if (!page?.url) {
+      toast({ title: 'Could not read the current page', status: 'error' })
+      return
+    }
+    const suggested = page.title?.replace(/^Discord\s*[|·-]\s*/i, '').trim() || ''
+    setChannelCapture({ accountId: account.id, url: page.url, suggested })
+  }
+
+  async function confirmAddChannel(label: string): Promise<void> {
+    if (!channelCapture) return
+    const updated = await window.api.accounts.addChannel(channelCapture.accountId, label, channelCapture.url)
+    if (updated) {
+      onAccountsChanged()
+      toast({ title: 'Channel added', description: label, status: 'success' })
+    }
   }
 
   return (
@@ -131,6 +157,14 @@ export function AccountsPage({ accounts, platforms, onAccountsChanged }: Account
             mode="login"
             platformName={platformOf(openAccount.platform)?.name ?? openAccount.platform}
             onClose={() => closePanel(openAccount.id)}
+            suspended={channelCapture !== null}
+            headerActions={
+              platformOf(openAccount.platform)?.supportsChannels ? (
+                <Button size="xs" colorScheme="teal" variant="outline" onClick={() => handleAddCurrentChannel(openAccount)}>
+                  Add current channel
+                </Button>
+              ) : undefined
+            }
           />
         ) : (
           <>
@@ -152,6 +186,7 @@ export function AccountsPage({ accounts, platforms, onAccountsChanged }: Account
                         signedIn={sessionStatus[account.id]}
                         onToggleOpen={() => setOpenAccountId(account.id)}
                         onRemove={() => handleRemove(account.id)}
+                        onManageChannels={() => setChannelsAccountId(account.id)}
                       />
                     </WrapItem>
                   ))}
@@ -161,6 +196,25 @@ export function AccountsPage({ accounts, platforms, onAccountsChanged }: Account
           </>
         )}
       </Flex>
+
+      {channelsAccount && (
+        <ChannelsModal
+          isOpen
+          onClose={() => setChannelsAccountId(null)}
+          account={channelsAccount}
+          onChanged={() => onAccountsChanged()}
+        />
+      )}
+
+      {channelCapture && (
+        <AddChannelModal
+          isOpen
+          onClose={() => setChannelCapture(null)}
+          url={channelCapture.url}
+          suggestedLabel={channelCapture.suggested}
+          onConfirm={confirmAddChannel}
+        />
+      )}
     </Flex>
   )
 }

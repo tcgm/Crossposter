@@ -19,7 +19,7 @@ import {
 } from '@chakra-ui/react'
 import { useMemo, useRef, useState } from 'react'
 import { FaList, FaThLarge } from 'react-icons/fa'
-import type { Account, PlatformDef, PostDraft, PostImage, PostResult, PostStatus } from '@shared/types'
+import type { Account, DiscordChannel, PlatformDef, PostDraft, PostImage, PostResult, PostStatus } from '@shared/types'
 import { SessionPanel } from '../components/SessionPanel'
 import { RichTextEditor } from '../components/RichTextEditor'
 import { ImageDropzone } from '../components/ImageDropzone'
@@ -36,6 +36,19 @@ const STATUS_DOT_COLOR: Record<PostStatus, string> = {
 
 const VIEW_MODE_KEY = 'crossposter:composeViewMode'
 
+/**
+ * What one selectable row/tile actually sends to. Almost always one target per
+ * account — except Discord, where one account can fan out to several channels,
+ * so each channel gets its own target key and can be picked independently.
+ */
+interface SendTarget {
+  key: string
+  account: Account
+  channel?: DiscordChannel
+  label: string
+  subtitle: string
+}
+
 interface ComposerPageProps {
   accounts: Account[]
   platforms: PlatformDef[]
@@ -50,8 +63,10 @@ export function ComposerPage({ accounts, platforms }: ComposerPageProps): JSX.El
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [results, setResults] = useState<Record<string, PostResult>>({})
   const [reviewAccountId, setReviewAccountId] = useState<string | null>(null)
+  const [composeUrlOverride, setComposeUrlOverride] = useState<string | undefined>(undefined)
   const [pendingDraft, setPendingDraft] = useState<PostDraft | null>(null)
-  const [snapshotAccountId, setSnapshotAccountId] = useState<string | null>(null)
+  const [snapshotKey, setSnapshotKey] = useState<string | null>(null)
+  const [linkModalOpen, setLinkModalOpen] = useState(false)
   const [viewMode, setViewMode] = useState<'list' | 'grid'>(
     () => (localStorage.getItem(VIEW_MODE_KEY) as 'list' | 'grid') || 'list'
   )
@@ -64,19 +79,50 @@ export function ComposerPage({ accounts, platforms }: ComposerPageProps): JSX.El
   const platformOf = (id: string): PlatformDef | undefined => platforms.find((p) => p.id === id)
   const reviewAccount = accounts.find((a) => a.id === reviewAccountId) ?? null
 
-  const selectedAccounts = useMemo(() => accounts.filter((a) => selected.has(a.id)), [accounts, selected])
+  // Discord accounts explode into one target per configured channel — that's
+  // what lets a channel be picked (or not) independently of its siblings,
+  // instead of an account-level toggle fanning out to all of them at once.
+  const sendTargets = useMemo<SendTarget[]>(() => {
+    const targets: SendTarget[] = []
+    for (const account of accounts) {
+      const platform = platformOf(account.platform)
+      if (platform?.supportsChannels) {
+        const channels = account.channels ?? []
+        if (channels.length === 0) {
+          targets.push({ key: account.id, account, label: account.label, subtitle: 'No channels configured' })
+        } else {
+          for (const channel of channels) {
+            targets.push({
+              key: `${account.id}:${channel.id}`,
+              account,
+              channel,
+              label: channel.label,
+              subtitle: `${account.label} · ${platform.name}`
+            })
+          }
+        }
+      } else {
+        targets.push({ key: account.id, account, label: account.label, subtitle: platform?.name ?? account.platform })
+      }
+    }
+    return targets
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [accounts, platforms])
+
+  const selectedTargets = useMemo(() => sendTargets.filter((t) => selected.has(t.key)), [sendTargets, selected])
   const tightestLimit = useMemo(() => {
-    const limits = selectedAccounts
-      .map((a) => platformOf(a.platform)?.maxChars)
+    const limits = selectedTargets
+      .map((t) => platformOf(t.account.platform)?.maxChars)
       .filter((n): n is number => typeof n === 'number')
     return limits.length ? Math.min(...limits) : undefined
-  }, [selectedAccounts, platforms])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedTargets, platforms])
 
-  function toggle(id: string): void {
+  function toggle(key: string): void {
     setSelected((prev) => {
       const next = new Set(prev)
-      if (next.has(id)) next.delete(id)
-      else next.add(id)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
       return next
     })
   }
@@ -89,12 +135,16 @@ export function ComposerPage({ accounts, platforms }: ComposerPageProps): JSX.El
   }
 
   const pendingResolvers = useRef<Map<string, (result: PostResult) => void>>(new Map())
+  // SessionPanel's onShown only reports back an accountId, not which target key
+  // triggered it — sends are strictly sequential, so tracking "whichever target
+  // is in flight right now" here is enough to resolve the right promise.
+  const currentTargetKeyRef = useRef<string | null>(null)
 
   // SessionPanel calls window.api.view.show itself once it mounts for the account
   // we're reviewing; only once that resolves (onShown) is the compose page actually
   // attached and on screen, so that's the signal to run the fill script.
-  async function sendToAccount(account: Account): Promise<void> {
-    const platform = platformOf(account.platform)
+  async function sendToTarget(target: SendTarget): Promise<PostResult> {
+    const platform = platformOf(target.account.platform)
     const draft: PostDraft = {
       title: platform?.supportsTitle ? title : undefined,
       // Rich platforms get the formatted HTML (turned into a real paste event on
@@ -103,33 +153,56 @@ export function ComposerPage({ accounts, platforms }: ComposerPageProps): JSX.El
       plainText: bodyText,
       images: platform?.supportsImages ? images : []
     }
-    setResults((prev) => ({ ...prev, [account.id]: { accountId: account.id, status: 'loading' } }))
     setPendingDraft(draft)
-    setReviewAccountId(account.id)
+    setComposeUrlOverride(target.channel?.url)
+    currentTargetKeyRef.current = target.key
+    setReviewAccountId(target.account.id)
 
-    const result = await new Promise<PostResult>((resolve) => {
-      pendingResolvers.current.set(account.id, resolve)
+    return new Promise<PostResult>((resolve) => {
+      pendingResolvers.current.set(target.key, resolve)
     })
-    setResults((prev) => ({ ...prev, [account.id]: result }))
-    if (result.status === 'error') {
-      toast({ title: `${platform?.name ?? account.platform} fill failed`, description: result.message, status: 'error' })
-    }
   }
 
   async function handleShown(accountId: string): Promise<void> {
     if (!pendingDraft) return
     const result = await window.api.post.fillDraft(accountId, pendingDraft)
     setPendingDraft(null)
-    pendingResolvers.current.get(accountId)?.(result)
-    pendingResolvers.current.delete(accountId)
+    const key = currentTargetKeyRef.current
+    if (key) {
+      pendingResolvers.current.get(key)?.(result)
+      pendingResolvers.current.delete(key)
+    }
+  }
+
+  async function runSend(target: SendTarget): Promise<void> {
+    const platform = platformOf(target.account.platform)
+    if (platform?.supportsChannels && !target.channel) {
+      // Placeholder target for a channel-less Discord account — nothing to send.
+      setResults((prev) => ({
+        ...prev,
+        [target.key]: {
+          accountId: target.account.id,
+          status: 'error',
+          message: 'No channels configured — add one for this account on the Accounts tab first.'
+        }
+      }))
+      return
+    }
+
+    setResults((prev) => ({ ...prev, [target.key]: { accountId: target.account.id, status: 'loading' } }))
+    const result = await sendToTarget(target)
+    setResults((prev) => ({ ...prev, [target.key]: result }))
+    if (result.status === 'error') {
+      toast({ title: `${target.label} fill failed`, description: result.message, status: 'error' })
+    }
   }
 
   async function sendToSelected(): Promise<void> {
-    for (const account of selectedAccounts) {
-      // Sequential on purpose: only one embedded session panel is visible at a time,
-      // and each fill deserves a moment for the user to see it land before the next.
+    for (const target of selectedTargets) {
+      // Sequential on purpose: only one embedded session panel is visible at a
+      // time, and each fill deserves a moment to land before the next.
       // eslint-disable-next-line no-await-in-loop
-      await sendToAccount(account)
+      await runSend(target)
     }
   }
 
@@ -152,6 +225,7 @@ export function ComposerPage({ accounts, platforms }: ComposerPageProps): JSX.El
               setBodyText(text)
             }}
             onDropFiles={addDroppedFiles}
+            onLinkModalChange={setLinkModalOpen}
           />
           <Text fontSize="xs" color="gray.500" mt={2}>
             Formatting sends as-is to platforms that support it (Patreon); everywhere else it's flattened to plain
@@ -202,63 +276,65 @@ export function ComposerPage({ accounts, platforms }: ComposerPageProps): JSX.El
             </HStack>
           </HStack>
 
-          {accounts.length === 0 && (
+          {sendTargets.length === 0 && (
             <Text fontSize="sm" color="gray.500">
               Add an account on the Accounts tab first.
             </Text>
           )}
 
-          {accounts.length > 0 && viewMode === 'list' && (
+          {sendTargets.length > 0 && viewMode === 'list' && (
             <VStack align="stretch" spacing={3}>
-              {accounts.map((account) => {
-                const platform = platformOf(account.platform)
-                const result = results[account.id]
-                const isSelected = selected.has(account.id)
+              {sendTargets.map((target) => {
+                const platform = platformOf(target.account.platform)
+                const result = results[target.key]
+                const isSelected = selected.has(target.key)
+                const isDisabled = !target.channel && platform?.supportsChannels && !target.account.channels?.length
                 return (
                   <HStack
-                    key={account.id}
+                    key={target.key}
                     bg="gray.800"
                     p={3}
                     borderRadius="lg"
                     justify="space-between"
                     borderWidth="1px"
                     borderColor={isSelected ? 'teal.400' : 'transparent'}
-                    cursor="pointer"
+                    opacity={isDisabled ? 0.6 : 1}
+                    cursor={isDisabled ? 'not-allowed' : 'pointer'}
                     role="button"
-                    tabIndex={0}
-                    onClick={() => toggle(account.id)}
+                    tabIndex={isDisabled ? -1 : 0}
+                    onClick={() => !isDisabled && toggle(target.key)}
                     onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
+                      if (!isDisabled && (e.key === 'Enter' || e.key === ' ')) {
                         e.preventDefault()
-                        toggle(account.id)
+                        toggle(target.key)
                       }
                     }}
-                    _hover={{ bg: 'gray.700' }}
+                    _hover={isDisabled ? undefined : { bg: 'gray.700' }}
                   >
                     <HStack spacing={3} minW={0}>
-                      <Checkbox isChecked={isSelected} pointerEvents="none" tabIndex={-1} />
-                      <PlatformIcon platform={account.platform} color={platform?.color} />
+                      <Checkbox isChecked={isSelected} isDisabled={isDisabled} pointerEvents="none" tabIndex={-1} />
+                      <PlatformIcon platform={target.account.platform} color={platform?.color} />
                       <Box minW={0}>
                         <Text fontSize="sm" fontWeight="medium" noOfLines={1}>
-                          {account.label}
+                          {target.label}
                         </Text>
                         <Text fontSize="xs" color="gray.500">
-                          {platform?.name ?? account.platform}
+                          {target.subtitle}
                         </Text>
                       </Box>
                     </HStack>
                     <HStack spacing={2} onClick={(e) => e.stopPropagation()}>
                       {result && <StatusBadge result={result} />}
                       {result?.debugSnapshot && (
-                        <Button size="xs" variant="ghost" onClick={() => setSnapshotAccountId(account.id)}>
+                        <Button size="xs" variant="ghost" onClick={() => setSnapshotKey(target.key)}>
                           View page info
                         </Button>
                       )}
                       <Button
                         size="xs"
                         variant="outline"
-                        onClick={() => sendToAccount(account)}
-                        isDisabled={!hasContent}
+                        onClick={() => runSend(target)}
+                        isDisabled={!hasContent || isDisabled}
                       >
                         Fill
                       </Button>
@@ -269,18 +345,19 @@ export function ComposerPage({ accounts, platforms }: ComposerPageProps): JSX.El
             </VStack>
           )}
 
-          {accounts.length > 0 && viewMode === 'grid' && (
+          {sendTargets.length > 0 && viewMode === 'grid' && (
             <Wrap spacing={3}>
-              {accounts.map((account) => {
-                const platform = platformOf(account.platform)
-                const result = results[account.id]
+              {sendTargets.map((target) => {
+                const platform = platformOf(target.account.platform)
+                const result = results[target.key]
                 return (
-                  <WrapItem key={account.id}>
+                  <WrapItem key={target.key}>
                     <AccountTile
-                      account={account}
+                      account={target.account}
+                      label={target.label}
                       platform={platform}
-                      selected={selected.has(account.id)}
-                      onToggle={() => toggle(account.id)}
+                      selected={selected.has(target.key)}
+                      onToggle={() => toggle(target.key)}
                       corner={
                         result ? (
                           <Tooltip label={result.message} fontSize="xs">
@@ -299,10 +376,10 @@ export function ComposerPage({ accounts, platforms }: ComposerPageProps): JSX.El
         <Button
           colorScheme="teal"
           size="lg"
-          isDisabled={selectedAccounts.length === 0 || !hasContent}
+          isDisabled={selectedTargets.length === 0 || !hasContent}
           onClick={sendToSelected}
         >
-          Send to {selectedAccounts.length || ''} selected account{selectedAccounts.length === 1 ? '' : 's'}
+          Send to {selectedTargets.length || ''} selected destination{selectedTargets.length === 1 ? '' : 's'}
         </Button>
       </VStack>
 
@@ -314,6 +391,8 @@ export function ComposerPage({ accounts, platforms }: ComposerPageProps): JSX.El
             platformName={platformOf(reviewAccount.platform)?.name ?? reviewAccount.platform}
             onClose={() => setReviewAccountId(null)}
             onShown={handleShown}
+            composeUrl={composeUrlOverride}
+            suspended={snapshotKey !== null || linkModalOpen}
           />
         ) : (
           <Flex
@@ -333,13 +412,14 @@ export function ComposerPage({ accounts, platforms }: ComposerPageProps): JSX.El
         )}
       </Box>
 
-      {snapshotAccountId && results[snapshotAccountId]?.debugSnapshot && (
+      {snapshotKey && results[snapshotKey]?.debugSnapshot && (
         <DebugSnapshotModal
           isOpen
-          onClose={() => setSnapshotAccountId(null)}
-          snapshot={results[snapshotAccountId].debugSnapshot as string}
+          onClose={() => setSnapshotKey(null)}
+          snapshot={results[snapshotKey].debugSnapshot as string}
           platformName={
-            platformOf(accounts.find((a) => a.id === snapshotAccountId)?.platform ?? '')?.name ?? 'this platform'
+            platformOf(sendTargets.find((t) => t.key === snapshotKey)?.account.platform ?? '')?.name ??
+            'this platform'
           }
         />
       )}

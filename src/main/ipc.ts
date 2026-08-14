@@ -1,12 +1,21 @@
 import { ipcMain, session } from 'electron'
 import { IPC } from '../shared/ipc'
 import type { Account, PlatformId, PostDraft, PostResult } from '../shared/types'
-import { addAccount, getAccount, listAccounts, removeAccount, touchAccountPosted } from './accountStore'
+import {
+  addAccount,
+  addChannel,
+  getAccount,
+  listAccounts,
+  removeAccount,
+  removeChannel,
+  touchAccountPosted
+} from './accountStore'
 import { PLATFORM_LIST, getPlatform } from './platforms'
 import {
   attachFilesToInput,
   captureDebugSnapshot,
   destroyViewForPartition,
+  getCurrentPageInfo,
   hideActiveView,
   navigateAndWait,
   runScriptInPartition,
@@ -19,15 +28,18 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(IPC.accountsList, (): Account[] => listAccounts())
 
   ipcMain.handle(IPC.platformsList, () =>
-    PLATFORM_LIST.map(({ id, name, color, maxChars, supportsImages, supportsTitle, supportsRichText }) => ({
-      id,
-      name,
-      color,
-      maxChars,
-      supportsImages,
-      supportsTitle,
-      supportsRichText
-    }))
+    PLATFORM_LIST.map(
+      ({ id, name, color, maxChars, supportsImages, supportsTitle, supportsRichText, supportsChannels }) => ({
+        id,
+        name,
+        color,
+        maxChars,
+        supportsImages,
+        supportsTitle,
+        supportsRichText,
+        supportsChannels
+      })
+    )
   )
 
   ipcMain.handle(IPC.accountsAdd, (_e, platform: PlatformId, label: string): Account => {
@@ -57,18 +69,39 @@ export function registerIpcHandlers(): void {
     return cookies.length > 0
   })
 
+  // Discord accounts fan out to multiple channels (Account.channels) rather
+  // than one fixed compose URL — these just persist that list.
+  ipcMain.handle(IPC.accountsAddChannel, (_e, accountId: string, label: string, url: string): Account | undefined =>
+    addChannel(accountId, label, url)
+  )
+  ipcMain.handle(
+    IPC.accountsRemoveChannel,
+    (_e, accountId: string, channelId: string): Account | undefined => removeChannel(accountId, channelId)
+  )
+
   // Shows the account's real login page (or compose page) embedded in the window,
   // at the bounds the renderer computed for its "session panel" placeholder <div>.
+  // overrideUrl lets the renderer target a specific Discord channel instead of
+  // the platform's default compose URL.
   ipcMain.handle(
     IPC.viewShow,
-    (_e, accountId: string, mode: 'login' | 'compose', bounds: Electron.Rectangle) => {
+    (_e, accountId: string, mode: 'login' | 'compose', bounds: Electron.Rectangle, overrideUrl?: string) => {
       const account = getAccount(accountId)
       if (!account) throw new Error('Account not found')
       const platform = getPlatform(account.platform)
-      const url = mode === 'login' ? platform.loginUrl : platform.composeUrl
+      const url = overrideUrl ?? (mode === 'login' ? platform.loginUrl : platform.composeUrl)
       showAccountView(account.partition, url, bounds)
     }
   )
+
+  // Lets the renderer read back what the embedded view is actually showing —
+  // used to add "whatever Discord channel I've navigated to right now" as a
+  // channel without the user needing to copy a link from Discord's own UI.
+  ipcMain.handle(IPC.viewGetCurrentPage, (_e, accountId: string) => {
+    const account = getAccount(accountId)
+    if (!account) return undefined
+    return getCurrentPageInfo(account.partition)
+  })
 
   ipcMain.handle(IPC.viewSetBounds, (_e, bounds: Electron.Rectangle) => setViewBounds(bounds))
 

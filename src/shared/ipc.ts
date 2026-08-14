@@ -4,10 +4,13 @@ export const IPC = {
   accountsAdd: 'accounts:add',
   accountsRemove: 'accounts:remove',
   accountsCheckSession: 'accounts:checkSession',
+  accountsAddChannel: 'accounts:addChannel',
+  accountsRemoveChannel: 'accounts:removeChannel',
   platformsList: 'platforms:list',
   viewShow: 'view:show',
   viewSetBounds: 'view:setBounds',
   viewHide: 'view:hide',
+  viewGetCurrentPage: 'view:getCurrentPage',
   postFillDraft: 'post:fillDraft',
   // Main → renderer only (no invoke/handle pair): fired when the tray's "New
   // Post" action is used.
