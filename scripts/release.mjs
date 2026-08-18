@@ -37,12 +37,17 @@ function hasScript(name) {
 function targetsForHost() {
   switch (platform()) {
     case 'darwin':
+      // mac needs macOS itself (dmg/notarization); linux packaging (AppImage's
+      // mksquashfs, deb's fpm, ...) also happens to work fine from macOS.
       return ['mac', 'win', 'linux']
     case 'linux':
       return ['linux', 'win']
     case 'win32':
     default:
-      return ['win', 'linux']
+      // Linux packaging needs native Linux tools (AppImage's mksquashfs,
+      // deb's fpm, rpm's rpmbuild, ...) that don't exist on Windows, so it
+      // can't be cross-built from here - only win.
+      return ['win']
   }
 }
 
