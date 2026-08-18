@@ -1,6 +1,6 @@
 {
   "name": "crossposter",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Author a post once, then push it to your logged-in social accounts (Patreon, Bluesky, Twitter/X) via embedded browser sessions — no APIs.",
   "main": "./out/main/index.js",
   "author": "TCGM",
