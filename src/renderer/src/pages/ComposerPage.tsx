@@ -17,7 +17,7 @@ import {
   WrapItem,
   useToast
 } from '@chakra-ui/react'
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { FaList, FaThLarge } from 'react-icons/fa'
 import type { Account, DiscordChannel, PlatformDef, PostDraft, PostImage, PostResult, PostStatus } from '@shared/types'
 import { SessionPanel } from '../components/SessionPanel'
@@ -52,9 +52,11 @@ interface SendTarget {
 interface ComposerPageProps {
   accounts: Account[]
   platforms: PlatformDef[]
+  /** Bumped by the parent (toolbar button, tray "New Post") to reset the composer. */
+  resetSignal?: number
 }
 
-export function ComposerPage({ accounts, platforms }: ComposerPageProps): JSX.Element {
+export function ComposerPage({ accounts, platforms, resetSignal }: ComposerPageProps): JSX.Element {
   const toast = useToast()
   const [title, setTitle] = useState('')
   const [bodyHtml, setBodyHtml] = useState('')
@@ -70,6 +72,38 @@ export function ComposerPage({ accounts, platforms }: ComposerPageProps): JSX.El
   const [viewMode, setViewMode] = useState<'list' | 'grid'>(
     () => (localStorage.getItem(VIEW_MODE_KEY) as 'list' | 'grid') || 'list'
   )
+  // Forces RichTextEditor to remount on a new post — it owns its own tiptap
+  // editor state internally, so there's no "content" prop we could clear from
+  // out here.
+  const [editorKey, setEditorKey] = useState(0)
+
+  function resetComposer(): void {
+    setTitle('')
+    setBodyHtml('')
+    setBodyText('')
+    setImages([])
+    setSelected(new Set())
+    setResults({})
+    setReviewAccountId(null)
+    setComposeUrlOverride(undefined)
+    setPendingDraft(null)
+    setSnapshotKey(null)
+    setSendQueue([])
+    setQueueIndex(-1)
+    setEditorKey((k) => k + 1)
+  }
+
+  // Skip the reset on first mount — resetSignal starts at 0 and a fresh
+  // composer is already empty; only react to it actually changing.
+  const resetMounted = useRef(false)
+  useEffect(() => {
+    if (!resetMounted.current) {
+      resetMounted.current = true
+      return
+    }
+    resetComposer()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resetSignal])
 
   function changeViewMode(mode: 'list' | 'grid'): void {
     setViewMode(mode)
@@ -197,13 +231,33 @@ export function ComposerPage({ accounts, platforms }: ComposerPageProps): JSX.El
     }
   }
 
-  async function sendToSelected(): Promise<void> {
-    for (const target of selectedTargets) {
-      // Sequential on purpose: only one embedded session panel is visible at a
-      // time, and each fill deserves a moment to land before the next.
-      // eslint-disable-next-line no-await-in-loop
-      await runSend(target)
+  // Multi-posting steps through selected destinations one at a time rather
+  // than auto-advancing: only one embedded session panel is visible, and
+  // immediately swapping to the next target the moment a fill lands gave the
+  // user no chance to actually look at (let alone click Post on) any site but
+  // the last one. Instead we fill the first target and then wait for the
+  // user to explicitly continue before moving on.
+  const [sendQueue, setSendQueue] = useState<SendTarget[]>([])
+  const [queueIndex, setQueueIndex] = useState(-1)
+  const queueActive = queueIndex >= 0 && queueIndex < sendQueue.length
+
+  async function startSendQueue(): Promise<void> {
+    const queue = selectedTargets
+    if (!queue.length) return
+    setSendQueue(queue)
+    setQueueIndex(0)
+    await runSend(queue[0])
+  }
+
+  async function advanceQueue(): Promise<void> {
+    const next = queueIndex + 1
+    if (next >= sendQueue.length) {
+      setSendQueue([])
+      setQueueIndex(-1)
+      return
     }
+    setQueueIndex(next)
+    await runSend(sendQueue[next])
   }
 
   const hasContent = bodyText.trim().length > 0
@@ -219,6 +273,7 @@ export function ComposerPage({ accounts, platforms }: ComposerPageProps): JSX.El
         <FormControl>
           <FormLabel fontSize="sm">Post body</FormLabel>
           <RichTextEditor
+            key={editorKey}
             richText
             onChange={(html, text) => {
               setBodyHtml(html)
@@ -373,14 +428,37 @@ export function ComposerPage({ accounts, platforms }: ComposerPageProps): JSX.El
           )}
         </Box>
 
-        <Button
-          colorScheme="teal"
-          size="lg"
-          isDisabled={selectedTargets.length === 0 || !hasContent}
-          onClick={sendToSelected}
-        >
-          Send to {selectedTargets.length || ''} selected destination{selectedTargets.length === 1 ? '' : 's'}
-        </Button>
+        {queueActive ? (
+          <VStack align="stretch" spacing={2}>
+            <Text fontSize="xs" color="gray.400">
+              Filled {queueIndex + 1} of {sendQueue.length} — review "{sendQueue[queueIndex].label}" on the right
+              and click Post yourself, then continue.
+            </Text>
+            <HStack>
+              <Button colorScheme="teal" flex="1" onClick={advanceQueue}>
+                {queueIndex + 1 < sendQueue.length ? `Continue to ${sendQueue[queueIndex + 1].label}` : 'Finish'}
+              </Button>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setSendQueue([])
+                  setQueueIndex(-1)
+                }}
+              >
+                Stop
+              </Button>
+            </HStack>
+          </VStack>
+        ) : (
+          <Button
+            colorScheme="teal"
+            size="lg"
+            isDisabled={selectedTargets.length === 0 || !hasContent}
+            onClick={startSendQueue}
+          >
+            Send to {selectedTargets.length || ''} selected destination{selectedTargets.length === 1 ? '' : 's'}
+          </Button>
+        )}
       </VStack>
 
       <Box flex="1" minW={0}>
