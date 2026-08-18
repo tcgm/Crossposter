@@ -16,7 +16,14 @@
 // upscaling via ImageMagick if needed. See prepareIcon() below.
 //
 // Drop this file into <project>/scripts/release.mjs and add to package.json:
-//   "scripts": { "release": "node scripts/release.mjs" }
+//   "scripts": {
+//     "release": "node scripts/release.mjs",
+//     "package": "node scripts/release.mjs --no-bump"
+//   }
+// `--no-bump` (used by the "package" script) runs the same build/package
+// pipeline but skips the version bump entirely - so it also skips the
+// commit/tag that `npm version` makes. Useful for producing installers from
+// the current version without touching git history.
 //
 // Recognized (optional) package.json scripts, run in this order if present:
 //   typecheck   - type-check before building (skipped if absent)
@@ -179,10 +186,17 @@ if (buildWeb) {
   }
 }
 
-console.log('\n=== release: bump version (minor) ===')
-if (!run('npm', ['version', 'minor'])) {
-  console.error('\nVersion bump failed - aborting release.')
-  process.exit(1)
+const skipBump = process.argv.includes('--no-bump')
+
+if (skipBump) {
+  console.log('\n=== release: bump version (minor) ===')
+  console.log('  skip  --no-bump passed - keeping current version, no commit/tag')
+} else {
+  console.log('\n=== release: bump version (minor) ===')
+  if (!run('npm', ['version', 'minor'])) {
+    console.error('\nVersion bump failed - aborting release.')
+    process.exit(1)
+  }
 }
 
 const targets = targetsForHost()
@@ -206,6 +220,7 @@ const results = targets.map((target) => {
 })
 
 console.log('\n=== release: summary ===')
+console.log(skipBump ? '  skip  version bump (--no-bump)' : '  ok    version bump')
 if (buildWeb) {
   console.log('  ok    website (dist-web)')
 }
