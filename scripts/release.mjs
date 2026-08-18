@@ -55,7 +55,11 @@ if (hasScript('typecheck')) {
 }
 
 console.log('\n=== release: build (electron) ===')
-if (!run('npm', ['run', 'build'])) {
+// Prefer a `compile` script (bundle only) over `build` if the project has one,
+// so this doesn't trigger a redundant default-target electron-builder package
+// on top of the per-target packaging this script does below.
+const buildScript = hasScript('compile') ? 'compile' : 'build'
+if (!run('npm', ['run', buildScript])) {
   console.error('\nBuild failed - aborting release. No version bump was made.')
   process.exit(1)
 }

@@ -1,6 +1,6 @@
 {
   "name": "crossposter",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Author a post once, then push it to your logged-in social accounts (Patreon, Bluesky, Twitter/X) via embedded browser sessions — no APIs.",
   "main": "./out/main/index.js",
   "author": "TCGM",
@@ -8,11 +8,12 @@
   "scripts": {
     "start": "npm run dev",
     "dev": "electron-vite dev",
-    "build": "electron-vite build",
+    "compile": "electron-vite build",
+    "build": "npm run compile && electron-builder",
     "start2": "electron-vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
-    "build:win": "npm run build && electron-builder --win",
-    "build:unpack": "npm run build && electron-builder --dir",
+    "build:win": "npm run compile && electron-builder --win",
+    "build:unpack": "npm run compile && electron-builder --dir",
     "release": "node scripts/release.mjs"
   },
   "dependencies": {
