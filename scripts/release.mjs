@@ -26,6 +26,12 @@
 //                 target, that's redundant with the per-target packaging
 //                 this script does below, just slower, not wrong)
 //   build:web   - builds a static website from the renderer (skipped if absent)
+//   package:<target> - e.g. "package:win"; overrides the plain
+//                 `electron-builder --<target>` packaging call for that
+//                 platform, for when a platform needs more than one
+//                 electron-builder invocation to produce all its installer
+//                 variants (e.g. a full + mini NSIS pair - see
+//                 electron-builder.win-mini.yml in this kit).
 import { spawnSync } from 'child_process'
 import { platform } from 'os'
 import { readFileSync, existsSync, mkdirSync, copyFileSync } from 'fs'
@@ -187,7 +193,16 @@ if (skipped.length > 0) {
 
 const results = targets.map((target) => {
   console.log(`\n=== release: package ${target} ===`)
-  return { target, ok: run('electron-builder', [`--${target}`]) }
+  // A project can define "package:<target>" (e.g. "package:win") to build
+  // more than one installer variant for that platform in a single step -
+  // e.g. a full + mini NSIS pair via two electron-builder invocations with
+  // different --config files (electron-builder can't produce both from one
+  // run: NSIS's oneClick option is a single global setting, not something
+  // you can pass twice in one invocation). Falls back to the plain
+  // electron-builder CLI otherwise.
+  const packageScript = `package:${target}`
+  const ok = hasScript(packageScript) ? run('npm', ['run', packageScript]) : run('electron-builder', [`--${target}`])
+  return { target, ok }
 })
 
 console.log('\n=== release: summary ===')
