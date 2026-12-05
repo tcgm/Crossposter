@@ -31,15 +31,13 @@ jobs:
         include:
           - os: windows-latest
             target: win
-            package: npm run compile && npm run package:win
+            package: node scripts/package.mjs win
           - os: ubuntu-latest
             target: linux
-            package: npm run dist:linux
+            package: node scripts/package.mjs linux
     runs-on: ${{ matrix.os }}
     env:
       TAG: ${{ inputs.tag || github.ref_name }}
-      # No certificate configured: build unsigned instead of searching for one.
-      CSC_IDENTITY_AUTO_DISCOVERY: "false"
     steps:
       - uses: actions/checkout@v7
         with:
@@ -55,9 +53,13 @@ jobs:
           [ "v$v" = "$TAG" ] || { echo "::error::tag $TAG doesn't match package.json version $v"; exit 1; }
       - run: npm ci
       - run: npm run typecheck
+      # Not through npm: see the note at the top of scripts/package.mjs.
       - name: Package
         shell: bash
         run: ${{ matrix.package }}
+        env:
+          WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+          WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
       - uses: actions/upload-artifact@v7
         with:
           name: crossposter-${{ matrix.target }}

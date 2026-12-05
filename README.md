@@ -95,9 +95,9 @@ author/homepage/maintainer defaults from `package.json` at build time.
 | Command | Output |
 | --- | --- |
 | `npm run build:win` | Windows NSIS installer |
-| `npm run package:win` | Full installer, mini (one-click) installer, and portable `.exe`. Run `npm run compile` first. |
+| `npm run package:win` | Full installer, mini (one-click) installer, and portable `.exe` |
 | `npm run package:linux` | AppImage + `.deb`. On Windows, the build runs in WSL, or in Docker if WSL isn't available ([build-linux.mjs](scripts/build-linux.mjs)). |
-| `npm run package:mac` | dmg + zip, Intel and Apple Silicon (on a Mac). Run `npm run compile` first. |
+| `npm run package:mac` | dmg + zip, Intel and Apple Silicon (on a Mac) |
 | `npm run build:unpack` | Unpacked app directory, for quick testing |
 
 Windows installer variants:
