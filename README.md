@@ -97,6 +97,7 @@ author/homepage/maintainer defaults from `package.json` at build time.
 | `npm run build:win` | Windows NSIS installer |
 | `npm run package:win` | Full installer, mini (one-click) installer, and portable `.exe`. Run `npm run compile` first. |
 | `npm run package:linux` | AppImage + `.deb`. On Windows, the build runs in WSL, or in Docker if WSL isn't available ([build-linux.mjs](scripts/build-linux.mjs)). |
+| `npm run package:mac` | dmg + zip, Intel and Apple Silicon (on a Mac). Run `npm run compile` first. |
 | `npm run build:unpack` | Unpacked app directory, for quick testing |
 
 Windows installer variants:
@@ -118,3 +119,24 @@ npm run package   # same pipeline, without the version bump/commit/tag
 produce (on Windows: `win` + `linux`). It also makes sure `build/icon.png` is at least
 256×256 before packaging, upscaling with ImageMagick if needed. The version is only
 bumped after the builds succeed.
+
+### GitHub Actions
+
+| Workflow | Runs on | Does |
+| --- | --- | --- |
+| [ci.yml](.github/workflows/ci.yml) | every push and PR | typecheck + compile |
+| [release.yml](.github/workflows/release.yml) | a `v*` tag | Windows (full, mini, portable) and Linux (AppImage, deb), each on its own runner, then a GitHub release with `SHA256SUMS.txt` |
+| [release-mac.yml](.github/workflows/release-mac.yml) | the same tag | macOS dmg + zip (Intel and Apple Silicon), added to that release |
+
+The tag must match `package.json`'s version. `npm run release` makes both the version
+bump and its tag, so publishing is:
+
+```bash
+npm run release
+git push --follow-tags
+```
+
+A tag with a hyphen (`v1.0.0-beta.1`) becomes a prerelease. Either release workflow can
+be re-run for an existing tag from the Actions tab (Run workflow). Builds are unsigned;
+macOS signing turns on when the `CSC_LINK`, `CSC_KEY_PASSWORD`, `APPLE_ID`,
+`APPLE_APP_SPECIFIC_PASSWORD` and `APPLE_TEAM_ID` repository secrets exist.

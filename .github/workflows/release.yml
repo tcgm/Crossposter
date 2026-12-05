@@ -1,0 +1,95 @@
+# Push a version tag (v1.2.3, matching package.json) to build Windows and
+# Linux and publish a GitHub release with their files:
+#   Windows  crossposter-<v>-setup.exe (full), crossposter-<v>-setup-mini.exe (one-click),
+#            crossposter-<v>-portable.exe
+#   Linux    AppImage, deb
+# macOS builds in its own workflow (release-mac.yml) and adds its files to the
+# same release when it's done, so a slow or failed Mac runner never holds up
+# Windows and Linux.
+# A tag with a hyphen (v1.2.0-beta.1) becomes a prerelease.
+# `npm run release` bumps the version and creates the matching tag; push it with
+#   git push --follow-tags
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to (re)build and release, e.g. v0.8.0"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: win
+            package: npm run compile && npm run package:win
+          - os: ubuntu-latest
+            target: linux
+            package: npm run dist:linux
+    runs-on: ${{ matrix.os }}
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+      # No certificate configured: build unsigned instead of searching for one.
+      CSC_IDENTITY_AUTO_DISCOVERY: "false"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - name: Tag matches package.json version
+        shell: bash
+        run: |
+          v=$(node -p "require('./package.json').version")
+          [ "v$v" = "$TAG" ] || { echo "::error::tag $TAG doesn't match package.json version $v"; exit 1; }
+      - run: npm ci
+      - run: npm run typecheck
+      - name: Package
+        shell: bash
+        run: ${{ matrix.package }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: crossposter-${{ matrix.target }}
+          if-no-files-found: error
+          path: |
+            dist/*.exe
+            dist/*.AppImage
+            dist/*.deb
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Checksums
+        run: |
+          find dist -type f -exec mv {} dist/ \; 2>/dev/null || true
+          cd dist && find . -mindepth 1 -type d -empty -delete
+          sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - name: Publish the release
+        run: |
+          pre=""; case "$TAG" in *-*) pre="--prerelease";; esac
+          # Windows/Linux and macOS publish separately: whichever finishes first
+          # creates the release, the other adds its files (and if both try to
+          # create it at once, the loser falls back to adding its files).
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||
+            ! gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --title "Crossposter ${TAG#v}" --generate-notes $pre; then
+            gh release upload "$TAG" dist/* --clobber --repo "$GITHUB_REPOSITORY"
+          fi

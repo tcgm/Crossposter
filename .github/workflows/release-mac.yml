@@ -1,0 +1,94 @@
+# Push a version tag (v1.2.3, matching package.json) to build macOS and add its
+# files to that tag's GitHub release (created here if the Windows/Linux workflow,
+# release.yml, hasn't made it yet):
+#   macOS    dmg + zip, Intel (x64) and Apple Silicon (arm64)
+# Run it by hand (Actions -> Release (macOS) -> Run workflow) to retry just the
+# Mac build for an existing tag.
+#
+# Builds are unsigned (ad-hoc): macOS asks you to right-click -> Open the first
+# time. Signing turns on when these repository secrets exist:
+#   CSC_LINK, CSC_KEY_PASSWORD                     Apple Developer ID certificate (.p12, base64)
+#   APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD, APPLE_TEAM_ID   macOS notarization
+name: Release (macOS)
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to (re)build and release, e.g. v0.8.0"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - name: Tag matches package.json version
+        shell: bash
+        run: |
+          v=$(node -p "require('./package.json').version")
+          [ "v$v" = "$TAG" ] || { echo "::error::tag $TAG doesn't match package.json version $v"; exit 1; }
+      - run: npm ci
+      - run: npm run typecheck
+      - name: Package
+        shell: bash
+        env:
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          # Unset secrets arrive as empty strings, which electron-builder misreads
+          # (an empty CSC_LINK becomes a path); drop them and build unsigned.
+          for k in CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID; do
+            [ -n "${!k}" ] || unset "$k"
+          done
+          [ -n "${CSC_LINK:-}" ] || export CSC_IDENTITY_AUTO_DISCOVERY=false
+          npm run compile
+          npm run package:mac
+      - uses: actions/upload-artifact@v7
+        with:
+          name: crossposter-mac
+          if-no-files-found: error
+          path: |
+            dist/*.dmg
+            dist/*.zip
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Checksums
+        run: |
+          find dist -type f -exec mv {} dist/ \; 2>/dev/null || true
+          cd dist && find . -mindepth 1 -type d -empty -delete
+          sha256sum * > SHA256SUMS-mac.txt && cat SHA256SUMS-mac.txt
+      - name: Publish the release
+        run: |
+          pre=""; case "$TAG" in *-*) pre="--prerelease";; esac
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||
+            ! gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --title "Crossposter ${TAG#v}" --generate-notes $pre; then
+            gh release upload "$TAG" dist/* --clobber --repo "$GITHUB_REPOSITORY"
+          fi

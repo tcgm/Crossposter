@@ -70,6 +70,17 @@ module.exports = {
     icon: 'build/icon.png',
     category: 'Utility'
   },
+  // dmg + zip for Intel and Apple Silicon. Needs a Mac (CI: release-mac.yml). Unsigned
+  // (ad-hoc) until an Apple Developer ID is added as CSC_LINK / CSC_KEY_PASSWORD.
+  mac: {
+    target: [
+      { target: 'dmg', arch: ['x64', 'arm64'] },
+      { target: 'zip', arch: ['x64', 'arm64'] }
+    ],
+    icon: 'build/icon.png',
+    category: 'public.app-category.social-networking',
+    artifactName: '${name}-${version}-mac-${arch}.${ext}'
+  },
   // deb-specific options live under their own top-level key (maintainer/packageName aren't
   // valid inside `linux` above). Setting maintainer directly satisfies the .deb build's
   // required author-email check without needing pkg.author.email to be present.
