@@ -4,11 +4,13 @@
 // Bumps the minor version and builds the electron installers (plus a static
 // website via `build:web`, if the project defines that script), but only for
 // electron platforms that can actually be built from this machine (e.g. mac
-// dmg/notarization requires running on macOS; Linux packaging - AppImage's
-// mksquashfs, deb's fpm, rpm's rpmbuild - needs native Linux tools that
-// don't exist on Windows, so a Windows host only builds win). The version is
-// only bumped after all builds succeed, so a failed release never leaves a
-// stray version-bump commit/tag behind.
+// dmg/notarization requires running on macOS - can't be built from Windows
+// or Linux at all). Linux packaging - AppImage's mksquashfs, dpkg-deb - needs
+// native Linux tools that don't exist on Windows, but a `package:linux`
+// script (see scripts/build-linux.mjs in this kit) can delegate that build
+// to WSL or Docker, so a Windows host still builds win + linux. The version
+// is only bumped after all builds succeed, so a failed release never leaves
+// a stray version-bump commit/tag behind.
 //
 // Also makes sure build/icon.png exists and is >=256x256 before packaging
 // (electron-builder hard-errors under that size when generating .ico/.icns)
@@ -38,7 +40,10 @@
 //                 platform, for when a platform needs more than one
 //                 electron-builder invocation to produce all its installer
 //                 variants (e.g. a full + mini NSIS pair - see
-//                 electron-builder.win-mini.yml in this kit).
+//                 electron-builder.win-mini.yml in this kit), or when the
+//                 build itself needs to happen somewhere else (e.g.
+//                 "package:linux" delegating to WSL/Docker on a non-Linux
+//                 host - see scripts/build-linux.mjs in this kit).
 import { spawnSync } from 'child_process'
 import { platform } from 'os'
 import { readFileSync, existsSync, mkdirSync, copyFileSync } from 'fs'
@@ -147,16 +152,18 @@ function targetsForHost() {
   switch (platform()) {
     case 'darwin':
       // mac needs macOS itself (dmg/notarization); linux packaging (AppImage's
-      // mksquashfs, deb's fpm, ...) also happens to work fine from macOS.
+      // mksquashfs, dpkg-deb, ...) also happens to work fine from macOS.
       return ['mac', 'win', 'linux']
     case 'linux':
       return ['linux', 'win']
     case 'win32':
     default:
-      // Linux packaging needs native Linux tools (AppImage's mksquashfs,
-      // deb's fpm, rpm's rpmbuild, ...) that don't exist on Windows, so it
-      // can't be cross-built from here - only win.
-      return ['win']
+      // mac needs macOS itself (dmg/notarization) - can't be built from here
+      // at all. linux packaging needs native Linux tools (AppImage's
+      // mksquashfs, dpkg-deb, ...) that don't exist on Windows, but
+      // package:linux (scripts/build-linux.mjs) delegates that build to WSL
+      // or Docker if either is available, so it's still included here.
+      return ['win', 'linux']
   }
 }
 

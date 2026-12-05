@@ -1,7 +1,7 @@
 # "Mini" installer variant: single-click, no options - just installs and
 # launches. Same NSIS target as the base config, just with oneClick back on
 # and a distinct artifact name so it doesn't collide with the full installer.
-extends: ./electron-builder.yml
+extends: ./electron-builder.js
 nsis:
   oneClick: true
   allowToChangeInstallationDirectory: false
