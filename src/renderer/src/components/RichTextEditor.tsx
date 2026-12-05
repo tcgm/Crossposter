@@ -1,18 +1,4 @@
-import {
-  Box,
-  Button,
-  HStack,
-  IconButton,
-  Input,
-  Modal,
-  ModalBody,
-  ModalCloseButton,
-  ModalContent,
-  ModalFooter,
-  ModalHeader,
-  ModalOverlay,
-  Tooltip
-} from '@chakra-ui/react'
+import { Box, Button, HStack, IconButton, Input } from '@chakra-ui/react'
 import {
   FaBold,
   FaItalic,
@@ -24,9 +10,10 @@ import {
 } from 'react-icons/fa'
 import { EditorContent, useEditor, type Editor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
-import Link from '@tiptap/extension-link'
-import Placeholder from '@tiptap/extension-placeholder'
-import { useState } from 'react'
+import { Placeholder } from '@tiptap/extensions'
+import { useRef, useState } from 'react'
+import { AppDialog } from './ui/AppDialog'
+import { Tooltip } from './ui/tooltip'
 
 interface RichTextEditorProps {
   placeholder?: string
@@ -46,22 +33,26 @@ export function RichTextEditor({
   onChange,
   onDropFiles,
   onLinkModalChange
-}: RichTextEditorProps): JSX.Element {
+}: RichTextEditorProps): React.JSX.Element {
   const [linkModalOpen, setLinkModalOpenState] = useState(false)
   function setLinkModalOpen(open: boolean): void {
     setLinkModalOpenState(open)
     onLinkModalChange?.(open)
   }
   const [linkValue, setLinkValue] = useState('')
+  const linkInputRef = useRef<HTMLInputElement>(null)
 
   const editor = useEditor({
     extensions: [
       StarterKit.configure({
         // Headings don't make sense for a short social post — keep the toolbar
         // (and the platform's paste handler) focused on inline formatting + lists.
-        heading: false
+        heading: false,
+        // Underline isn't in the toolbar and no target platform's paste keeps it.
+        underline: false,
+        // StarterKit bundles Link since TipTap 3.
+        link: { openOnClick: false, autolink: true }
       }),
-      Link.configure({ openOnClick: false, autolink: true }),
       Placeholder.configure({ placeholder: placeholder ?? 'Write once, send everywhere…' })
     ],
     editorProps: {
@@ -78,6 +69,9 @@ export function RichTextEditor({
         }
       }
     },
+    // TipTap 3 no longer re-renders on every transaction by default; the toolbar's
+    // active-state highlighting depends on it.
+    shouldRerenderOnTransaction: true,
     onUpdate: ({ editor: e }) => onChange(e.getHTML(), e.getText())
   })
 
@@ -118,7 +112,7 @@ export function RichTextEditor({
           // ProseMirror only claims clicks that land on its own content.
           if (e.target === e.currentTarget) editor.chain().focus('end').run()
         }}
-        sx={{
+        css={{
           '.cp-editor': { outline: 'none' },
           '.cp-editor p': { margin: 0, marginBottom: '0.5em' },
           '.cp-editor p:last-child': { marginBottom: 0 },
@@ -142,40 +136,41 @@ export function RichTextEditor({
         <EditorContent editor={editor} />
       </Box>
 
-      <Modal isOpen={linkModalOpen} onClose={() => setLinkModalOpen(false)} size="sm">
-        <ModalOverlay />
-        <ModalContent bg="gray.800">
-          <ModalHeader fontSize="md">Link URL</ModalHeader>
-          <ModalCloseButton />
-          <ModalBody>
-            <Input
-              value={linkValue}
-              onChange={(e) => setLinkValue(e.target.value)}
-              placeholder="https://"
-              autoFocus
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') applyLink()
-              }}
-            />
-          </ModalBody>
-          <ModalFooter>
-            <Button variant="ghost" mr={2} onClick={() => setLinkModalOpen(false)}>
+      <AppDialog
+        open={linkModalOpen}
+        onClose={() => setLinkModalOpen(false)}
+        size="sm"
+        title="Link URL"
+        initialFocusRef={linkInputRef}
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setLinkModalOpen(false)}>
               Cancel
             </Button>
-            <Button colorScheme="teal" onClick={applyLink}>
+            <Button colorPalette="teal" onClick={applyLink}>
               {linkValue.trim() === '' ? 'Remove link' : 'Apply'}
             </Button>
-          </ModalFooter>
-        </ModalContent>
-      </Modal>
+          </>
+        }
+      >
+        <Input
+          ref={linkInputRef}
+          value={linkValue}
+          onChange={(e) => setLinkValue(e.target.value)}
+          placeholder="https://"
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') applyLink()
+          }}
+        />
+      </AppDialog>
     </Box>
   )
 }
 
-function Toolbar({ editor, onOpenLink }: { editor: Editor; onOpenLink: () => void }): JSX.Element {
+function Toolbar({ editor, onOpenLink }: { editor: Editor; onOpenLink: () => void }): React.JSX.Element {
   const buttons: Array<{
     label: string
-    icon: JSX.Element
+    icon: React.JSX.Element
     isActive: boolean
     onClick: () => void
   }> = [
@@ -224,17 +219,18 @@ function Toolbar({ editor, onOpenLink }: { editor: Editor; onOpenLink: () => voi
   ]
 
   return (
-    <HStack spacing={0} px={2} py={1} bg="gray.800" borderBottomWidth="1px" borderColor="gray.700">
+    <HStack gap={0} px={2} py={1} bg="gray.800" borderBottomWidth="1px" borderColor="gray.700">
       {buttons.map((b) => (
-        <Tooltip key={b.label} label={b.label} fontSize="xs">
+        <Tooltip key={b.label} content={b.label}>
           <IconButton
             aria-label={b.label}
-            icon={b.icon}
             size="xs"
-            variant="ghost"
-            colorScheme={b.isActive ? 'teal' : 'gray'}
+            variant={b.isActive ? 'subtle' : 'ghost'}
+            colorPalette={b.isActive ? 'teal' : 'gray'}
             onClick={b.onClick}
-          />
+          >
+            {b.icon}
+          </IconButton>
         </Tooltip>
       ))}
     </HStack>

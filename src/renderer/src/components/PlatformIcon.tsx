@@ -18,7 +18,7 @@ interface PlatformIconProps extends Omit<FlexProps, 'boxSize'> {
 }
 
 /** A platform's brand mark in a small colored badge — used anywhere an account's platform needs a quick visual tag. */
-export function PlatformIcon({ platform, color, boxSize = '32px', ...rest }: PlatformIconProps): JSX.Element {
+export function PlatformIcon({ platform, color, boxSize = '32px', ...rest }: PlatformIconProps): React.JSX.Element {
   const Icon = ICONS[platform]
   return (
     <Flex

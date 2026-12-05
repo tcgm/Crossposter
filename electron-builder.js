@@ -51,7 +51,12 @@ module.exports = {
     '!**/.vscode/*',
     '!src/*',
     '!electron.vite.config.{js,ts,mjs,cjs}',
-    '!{.eslintignore,.eslintrc.cjs,.prettierignore,.prettierrc.yaml,dev-app-update.yml,CHANGELOG.md,README.md}'
+    '!{.eslintignore,.eslintrc.cjs,.prettierignore,.prettierrc.yaml,dev-app-update.yml,CHANGELOG.md,README.md}',
+    // Build-time only: packaging configs, release scripts, TS configs, source artwork.
+    '!scripts/*',
+    '!electron-builder.{js,*.yml}',
+    '!tsconfig*.{json,tsbuildinfo}',
+    '!crossposter.png'
   ],
 
   win: {

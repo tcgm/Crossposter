@@ -12,7 +12,7 @@ interface ImageDropzoneProps {
  * turned into real filesystem paths via preload's getPathForFile — that's the
  * form main needs to hand them to a page's file input over CDP later.
  */
-export function ImageDropzone({ images, onChange }: ImageDropzoneProps): JSX.Element {
+export function ImageDropzone({ images, onChange }: ImageDropzoneProps): React.JSX.Element {
   const [dragOver, setDragOver] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
 
@@ -31,7 +31,7 @@ export function ImageDropzone({ images, onChange }: ImageDropzoneProps): JSX.Ele
   }
 
   return (
-    <VStack align="stretch" spacing={3}>
+    <VStack align="stretch" gap={3}>
       <Box
         borderWidth="1px"
         borderStyle="dashed"
@@ -72,7 +72,7 @@ export function ImageDropzone({ images, onChange }: ImageDropzoneProps): JSX.Ele
       </Box>
 
       {images.length > 0 && (
-        <HStack spacing={2} wrap="wrap">
+        <HStack gap={2} wrap="wrap">
           {images.map((img, i) => (
             <Box key={img.path + i} position="relative">
               <Image

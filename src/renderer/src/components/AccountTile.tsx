@@ -14,7 +14,7 @@ interface AccountTileProps {
 }
 
 /** A square, selectable platform tile — the grid-view counterpart to the list row. */
-export function AccountTile({ account, platform, selected, onToggle, corner, label }: AccountTileProps): JSX.Element {
+export function AccountTile({ account, platform, selected, onToggle, corner, label }: AccountTileProps): React.JSX.Element {
   return (
     <Box
       position="relative"
@@ -42,9 +42,9 @@ export function AccountTile({ account, platform, selected, onToggle, corner, lab
           {corner}
         </Box>
       )}
-      <VStack spacing={2}>
+      <VStack gap={2}>
         <PlatformIcon platform={account.platform} color={platform?.color} boxSize="40px" />
-        <Text fontSize="xs" fontWeight="medium" noOfLines={1} maxW="100%">
+        <Text fontSize="xs" fontWeight="medium" lineClamp={1} maxW="100%">
           {label ?? account.label}
         </Text>
       </VStack>

@@ -1,5 +1,5 @@
 import { Box, Flex, HStack, IconButton, Text } from '@chakra-ui/react'
-import { CloseIcon } from '@chakra-ui/icons'
+import { FaTimes } from 'react-icons/fa'
 import { useEffect, useRef } from 'react'
 import type { Account } from '@shared/types'
 
@@ -53,7 +53,7 @@ export function SessionPanel({
   composeUrl,
   headerActions,
   suspended
-}: SessionPanelProps): JSX.Element | null {
+}: SessionPanelProps): React.JSX.Element | null {
   const boundsRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -111,15 +111,11 @@ export function SessionPanel({
         <Text fontSize="sm" color="gray.300">
           {mode === 'login' ? 'Signed-in session' : 'Review & post'} — {platformName} · {account.label}
         </Text>
-        <HStack spacing={2}>
+        <HStack gap={2}>
           {headerActions}
-          <IconButton
-            aria-label="Close embedded session"
-            icon={<CloseIcon boxSize={2.5} />}
-            size="xs"
-            variant="ghost"
-            onClick={onClose}
-          />
+          <IconButton aria-label="Close embedded session" size="xs" variant="ghost" onClick={onClose}>
+            <FaTimes />
+          </IconButton>
         </HStack>
       </HStack>
       <Box ref={boundsRef} flex="1" bg="gray.950" />

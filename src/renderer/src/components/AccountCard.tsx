@@ -1,7 +1,8 @@
-import { Box, Button, HStack, IconButton, Text, Tooltip, VStack } from '@chakra-ui/react'
-import { DeleteIcon } from '@chakra-ui/icons'
+import { Box, Button, HStack, IconButton, Text, VStack } from '@chakra-ui/react'
+import { FaTrash } from 'react-icons/fa'
 import type { Account, PlatformDef } from '@shared/types'
 import { PlatformIcon } from './PlatformIcon'
+import { Tooltip } from './ui/tooltip'
 
 interface AccountCardProps {
   account: Account
@@ -22,7 +23,7 @@ export function AccountCard({
   onToggleOpen,
   onRemove,
   onManageChannels
-}: AccountCardProps): JSX.Element {
+}: AccountCardProps): React.JSX.Element {
   return (
     <Box
       w="180px"
@@ -44,13 +45,12 @@ export function AccountCard({
       _hover={{ bg: 'gray.700' }}
       transition="background 0.1s, border-color 0.1s"
     >
-      <VStack spacing={3} align="stretch">
+      <VStack gap={3} align="stretch">
         <HStack justify="space-between" align="flex-start">
           <Box position="relative">
             <PlatformIcon platform={account.platform} color={platform?.color} boxSize="44px" />
             <Tooltip
-              label={signedIn === undefined ? 'Checking session…' : signedIn ? 'Signed in' : 'Not signed in yet'}
-              fontSize="xs"
+              content={signedIn === undefined ? 'Checking session…' : signedIn ? 'Signed in' : 'Not signed in yet'}
             >
               <Box
                 position="absolute"
@@ -66,19 +66,20 @@ export function AccountCard({
           </Box>
           <IconButton
             aria-label="Remove account"
-            icon={<DeleteIcon />}
             size="xs"
             variant="ghost"
-            colorScheme="red"
+            colorPalette="red"
             onClick={(e) => {
               e.stopPropagation()
               onRemove()
             }}
-          />
+          >
+            <FaTrash />
+          </IconButton>
         </HStack>
 
         <Box>
-          <Text fontSize="sm" fontWeight="medium" noOfLines={1}>
+          <Text fontSize="sm" fontWeight="medium" lineClamp={1}>
             {account.label}
           </Text>
           <Text fontSize="xs" color="gray.500">
@@ -94,7 +95,7 @@ export function AccountCard({
         <Button
           size="xs"
           variant="outline"
-          colorScheme="teal"
+          colorPalette="teal"
           onClick={(e) => {
             e.stopPropagation()
             onToggleOpen()

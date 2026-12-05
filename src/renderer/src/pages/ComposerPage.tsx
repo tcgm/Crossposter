@@ -1,22 +1,4 @@
-import {
-  Badge,
-  Box,
-  Button,
-  Checkbox,
-  Flex,
-  FormControl,
-  FormLabel,
-  HStack,
-  Heading,
-  IconButton,
-  Input,
-  Text,
-  Tooltip,
-  VStack,
-  Wrap,
-  WrapItem,
-  useToast
-} from '@chakra-ui/react'
+import { Badge, Box, Button, Checkbox, Field, Flex, HStack, Heading, IconButton, Input, Text, VStack } from '@chakra-ui/react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { FaList, FaThLarge } from 'react-icons/fa'
 import type { Account, DiscordChannel, PlatformDef, PostDraft, PostImage, PostResult, PostStatus } from '@shared/types'
@@ -26,6 +8,8 @@ import { ImageDropzone } from '../components/ImageDropzone'
 import { DebugSnapshotModal } from '../components/DebugSnapshotModal'
 import { PlatformIcon } from '../components/PlatformIcon'
 import { AccountTile } from '../components/AccountTile'
+import { Tooltip } from '../components/ui/tooltip'
+import { toaster } from '../components/ui/toaster'
 
 const STATUS_DOT_COLOR: Record<PostStatus, string> = {
   idle: 'gray.500',
@@ -56,8 +40,7 @@ interface ComposerPageProps {
   resetSignal?: number
 }
 
-export function ComposerPage({ accounts, platforms, resetSignal }: ComposerPageProps): JSX.Element {
-  const toast = useToast()
+export function ComposerPage({ accounts, platforms, resetSignal }: ComposerPageProps): React.JSX.Element {
   const [title, setTitle] = useState('')
   const [bodyHtml, setBodyHtml] = useState('')
   const [bodyText, setBodyText] = useState('')
@@ -227,7 +210,7 @@ export function ComposerPage({ accounts, platforms, resetSignal }: ComposerPageP
     const result = await sendToTarget(target)
     setResults((prev) => ({ ...prev, [target.key]: result }))
     if (result.status === 'error') {
-      toast({ title: `${target.label} fill failed`, description: result.message, status: 'error' })
+      toaster.create({ title: `${target.label} fill failed`, description: result.message, type: 'error' })
     }
   }
 
@@ -264,14 +247,15 @@ export function ComposerPage({ accounts, platforms, resetSignal }: ComposerPageP
 
   return (
     <Flex gap={8} h="full">
-      <VStack align="stretch" spacing={6} w="440px" flexShrink={0} overflowY="auto" pr={1}>
-        <Heading size="sm">Compose</Heading>
-        <FormControl>
-          <FormLabel fontSize="sm">Title (used only where the platform supports it)</FormLabel>
+      <VStack align="stretch" gap={6} w="440px" flexShrink={0} overflowY="auto" pr={1}>
+        <Heading size="md">Compose</Heading>
+        <Field.Root>
+          <Field.Label fontSize="sm">Title (used only where the platform supports it)</Field.Label>
           <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Optional title" />
-        </FormControl>
-        <FormControl>
-          <FormLabel fontSize="sm">Post body</FormLabel>
+        </Field.Root>
+        <Field.Root>
+          <Field.Label fontSize="sm">Post body</Field.Label>
+          <Box w="full">
           <RichTextEditor
             key={editorKey}
             richText
@@ -282,11 +266,12 @@ export function ComposerPage({ accounts, platforms, resetSignal }: ComposerPageP
             onDropFiles={addDroppedFiles}
             onLinkModalChange={setLinkModalOpen}
           />
+          </Box>
           <Text fontSize="xs" color="gray.500" mt={2}>
             Formatting sends as-is to platforms that support it (Patreon); everywhere else it's flattened to plain
             text automatically.
           </Text>
-          <HStack justify="space-between" mt={2}>
+          <HStack justify="space-between" mt={2} w="full">
             <Text fontSize="xs" color="gray.500">
               {tightestLimit ? `Tightest limit among selected: ${tightestLimit} chars` : 'No character limit for current selection'}
             </Text>
@@ -295,38 +280,42 @@ export function ComposerPage({ accounts, platforms, resetSignal }: ComposerPageP
               {tightestLimit ? ` / ${tightestLimit}` : ''}
             </Text>
           </HStack>
-        </FormControl>
+        </Field.Root>
 
-        <FormControl>
-          <FormLabel fontSize="sm">Images</FormLabel>
-          <ImageDropzone images={images} onChange={setImages} />
-        </FormControl>
+        <Field.Root>
+          <Field.Label fontSize="sm">Images</Field.Label>
+          <Box w="full">
+            <ImageDropzone images={images} onChange={setImages} />
+          </Box>
+        </Field.Root>
 
         <Box>
           <HStack justify="space-between" mb={1}>
-            <FormLabel fontSize="sm" mb={0}>
+            <Text fontSize="sm" fontWeight="medium">
               Send to
-            </FormLabel>
-            <HStack spacing={0} bg="gray.800" borderRadius="md" p="2px">
-              <Tooltip label="List view" fontSize="xs">
+            </Text>
+            <HStack gap={0} bg="gray.800" borderRadius="md" p="2px">
+              <Tooltip content="List view">
                 <IconButton
                   aria-label="List view"
-                  icon={<FaList size="0.75em" />}
                   size="xs"
                   variant={viewMode === 'list' ? 'solid' : 'ghost'}
-                  colorScheme={viewMode === 'list' ? 'teal' : 'gray'}
+                  colorPalette={viewMode === 'list' ? 'teal' : 'gray'}
                   onClick={() => changeViewMode('list')}
-                />
+                >
+                  <FaList size="0.75em" />
+                </IconButton>
               </Tooltip>
-              <Tooltip label="Icon tiles" fontSize="xs">
+              <Tooltip content="Icon tiles">
                 <IconButton
                   aria-label="Icon tiles view"
-                  icon={<FaThLarge size="0.75em" />}
                   size="xs"
                   variant={viewMode === 'grid' ? 'solid' : 'ghost'}
-                  colorScheme={viewMode === 'grid' ? 'teal' : 'gray'}
+                  colorPalette={viewMode === 'grid' ? 'teal' : 'gray'}
                   onClick={() => changeViewMode('grid')}
-                />
+                >
+                  <FaThLarge size="0.75em" />
+                </IconButton>
               </Tooltip>
             </HStack>
           </HStack>
@@ -338,7 +327,7 @@ export function ComposerPage({ accounts, platforms, resetSignal }: ComposerPageP
           )}
 
           {sendTargets.length > 0 && viewMode === 'list' && (
-            <VStack align="stretch" spacing={3}>
+            <VStack align="stretch" gap={3}>
               {sendTargets.map((target) => {
                 const platform = platformOf(target.account.platform)
                 const result = results[target.key]
@@ -366,11 +355,19 @@ export function ComposerPage({ accounts, platforms, resetSignal }: ComposerPageP
                     }}
                     _hover={isDisabled ? undefined : { bg: 'gray.700' }}
                   >
-                    <HStack spacing={3} minW={0}>
-                      <Checkbox isChecked={isSelected} isDisabled={isDisabled} pointerEvents="none" tabIndex={-1} />
+                    <HStack gap={3} minW={0}>
+                      <Checkbox.Root
+                        checked={isSelected}
+                        disabled={isDisabled}
+                        colorPalette="teal"
+                        pointerEvents="none"
+                      >
+                        <Checkbox.HiddenInput tabIndex={-1} />
+                        <Checkbox.Control />
+                      </Checkbox.Root>
                       <PlatformIcon platform={target.account.platform} color={platform?.color} />
                       <Box minW={0}>
-                        <Text fontSize="sm" fontWeight="medium" noOfLines={1}>
+                        <Text fontSize="sm" fontWeight="medium" lineClamp={1}>
                           {target.label}
                         </Text>
                         <Text fontSize="xs" color="gray.500">
@@ -378,7 +375,7 @@ export function ComposerPage({ accounts, platforms, resetSignal }: ComposerPageP
                         </Text>
                       </Box>
                     </HStack>
-                    <HStack spacing={2} onClick={(e) => e.stopPropagation()}>
+                    <HStack gap={2} onClick={(e) => e.stopPropagation()}>
                       {result && <StatusBadge result={result} />}
                       {result?.debugSnapshot && (
                         <Button size="xs" variant="ghost" onClick={() => setSnapshotKey(target.key)}>
@@ -389,7 +386,7 @@ export function ComposerPage({ accounts, platforms, resetSignal }: ComposerPageP
                         size="xs"
                         variant="outline"
                         onClick={() => runSend(target)}
-                        isDisabled={!hasContent || isDisabled}
+                        disabled={!hasContent || isDisabled}
                       >
                         Fill
                       </Button>
@@ -401,41 +398,40 @@ export function ComposerPage({ accounts, platforms, resetSignal }: ComposerPageP
           )}
 
           {sendTargets.length > 0 && viewMode === 'grid' && (
-            <Wrap spacing={3}>
+            <Flex wrap="wrap" gap={3}>
               {sendTargets.map((target) => {
                 const platform = platformOf(target.account.platform)
                 const result = results[target.key]
                 return (
-                  <WrapItem key={target.key}>
-                    <AccountTile
-                      account={target.account}
-                      label={target.label}
-                      platform={platform}
-                      selected={selected.has(target.key)}
-                      onToggle={() => toggle(target.key)}
-                      corner={
-                        result ? (
-                          <Tooltip label={result.message} fontSize="xs">
-                            <Box boxSize="8px" borderRadius="full" bg={STATUS_DOT_COLOR[result.status]} />
-                          </Tooltip>
-                        ) : undefined
-                      }
-                    />
-                  </WrapItem>
+                  <AccountTile
+                    key={target.key}
+                    account={target.account}
+                    label={target.label}
+                    platform={platform}
+                    selected={selected.has(target.key)}
+                    onToggle={() => toggle(target.key)}
+                    corner={
+                      result ? (
+                        <Tooltip content={result.message}>
+                          <Box boxSize="8px" borderRadius="full" bg={STATUS_DOT_COLOR[result.status]} />
+                        </Tooltip>
+                      ) : undefined
+                    }
+                  />
                 )
               })}
-            </Wrap>
+            </Flex>
           )}
         </Box>
 
         {queueActive ? (
-          <VStack align="stretch" spacing={2}>
+          <VStack align="stretch" gap={2}>
             <Text fontSize="xs" color="gray.400">
               Filled {queueIndex + 1} of {sendQueue.length} — review "{sendQueue[queueIndex].label}" on the right
               and click Post yourself, then continue.
             </Text>
             <HStack>
-              <Button colorScheme="teal" flex="1" onClick={advanceQueue}>
+              <Button colorPalette="teal" flex="1" onClick={advanceQueue}>
                 {queueIndex + 1 < sendQueue.length ? `Continue to ${sendQueue[queueIndex + 1].label}` : 'Finish'}
               </Button>
               <Button
@@ -451,9 +447,9 @@ export function ComposerPage({ accounts, platforms, resetSignal }: ComposerPageP
           </VStack>
         ) : (
           <Button
-            colorScheme="teal"
+            colorPalette="teal"
             size="lg"
-            isDisabled={selectedTargets.length === 0 || !hasContent}
+            disabled={selectedTargets.length === 0 || !hasContent}
             onClick={startSendQueue}
           >
             Send to {selectedTargets.length || ''} selected destination{selectedTargets.length === 1 ? '' : 's'}
@@ -505,7 +501,7 @@ export function ComposerPage({ accounts, platforms, resetSignal }: ComposerPageP
   )
 }
 
-function StatusBadge({ result }: { result: PostResult }): JSX.Element {
+function StatusBadge({ result }: { result: PostResult }): React.JSX.Element {
   const map = {
     idle: { color: 'gray', label: 'Idle' },
     loading: { color: 'blue', label: 'Filling…' },
@@ -514,7 +510,7 @@ function StatusBadge({ result }: { result: PostResult }): JSX.Element {
   } as const
   const { color, label } = map[result.status]
   return (
-    <Badge colorScheme={color} title={result.message}>
+    <Badge colorPalette={color} title={result.message}>
       {label}
     </Badge>
   )

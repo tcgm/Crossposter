@@ -1,18 +1,4 @@
-import {
-  Box,
-  Button,
-  Flex,
-  FormControl,
-  FormLabel,
-  HStack,
-  Heading,
-  Input,
-  Text,
-  VStack,
-  Wrap,
-  WrapItem,
-  useToast
-} from '@chakra-ui/react'
+import { Box, Button, Field, Flex, HStack, Heading, Input, Text, VStack } from '@chakra-ui/react'
 import { useCallback, useEffect, useState } from 'react'
 import type { Account, PlatformDef, PlatformId } from '@shared/types'
 import { SessionPanel } from '../components/SessionPanel'
@@ -20,6 +6,7 @@ import { PlatformIcon } from '../components/PlatformIcon'
 import { AccountCard } from '../components/AccountCard'
 import { ChannelsModal } from '../components/ChannelsModal'
 import { AddChannelModal } from '../components/AddChannelModal'
+import { toaster } from '../components/ui/toaster'
 
 interface AccountsPageProps {
   accounts: Account[]
@@ -27,8 +14,7 @@ interface AccountsPageProps {
   onAccountsChanged: () => void
 }
 
-export function AccountsPage({ accounts, platforms, onAccountsChanged }: AccountsPageProps): JSX.Element {
-  const toast = useToast()
+export function AccountsPage({ accounts, platforms, onAccountsChanged }: AccountsPageProps): React.JSX.Element {
   const [platformId, setPlatformId] = useState<PlatformId | ''>('')
   const [label, setLabel] = useState('')
   const [openAccountId, setOpenAccountId] = useState<string | null>(null)
@@ -71,7 +57,7 @@ export function AccountsPage({ accounts, platforms, onAccountsChanged }: Account
     if (openAccountId === id) setOpenAccountId(null)
     await window.api.accounts.remove(id)
     onAccountsChanged()
-    toast({ title: 'Account removed', description: 'Its stored session was cleared too.', status: 'info' })
+    toaster.create({ title: 'Account removed', description: 'Its stored session was cleared too.', type: 'info' })
   }
 
   function closePanel(accountId: string): void {
@@ -82,7 +68,7 @@ export function AccountsPage({ accounts, platforms, onAccountsChanged }: Account
   async function handleAddCurrentChannel(account: Account): Promise<void> {
     const page = await window.api.view.getCurrentPage(account.id)
     if (!page?.url) {
-      toast({ title: 'Could not read the current page', status: 'error' })
+      toaster.create({ title: 'Could not read the current page', type: 'error' })
       return
     }
     const suggested = page.title?.replace(/^Discord\s*[|·-]\s*/i, '').trim() || ''
@@ -94,7 +80,7 @@ export function AccountsPage({ accounts, platforms, onAccountsChanged }: Account
     const updated = await window.api.accounts.addChannel(channelCapture.accountId, label, channelCapture.url)
     if (updated) {
       onAccountsChanged()
-      toast({ title: 'Channel added', description: label, status: 'success' })
+      toaster.create({ title: 'Channel added', description: label, type: 'success' })
     }
   }
 
@@ -103,19 +89,19 @@ export function AccountsPage({ accounts, platforms, onAccountsChanged }: Account
       {/* Narrow and fixed — just the add-account form, never competing with the
           account grid for vertical space. */}
       <Box w="300px" flexShrink={0}>
-        <Heading size="sm" mb={3}>
+        <Heading size="md" mb={3}>
           Add an account
         </Heading>
-        <VStack align="stretch" spacing={4} bg="gray.800" p={5} borderRadius="lg">
-          <FormControl>
-            <FormLabel fontSize="sm">Platform</FormLabel>
-            <HStack spacing={3}>
+        <VStack align="stretch" gap={4} bg="gray.800" p={5} borderRadius="lg">
+          <Field.Root>
+            <Field.Label fontSize="sm">Platform</Field.Label>
+            <HStack gap={3}>
               {platforms.map((p) => {
                 const isSelected = platformId === p.id
                 return (
                   <VStack
                     key={p.id}
-                    spacing={1}
+                    gap={1}
                     cursor="pointer"
                     role="button"
                     tabIndex={0}
@@ -137,12 +123,12 @@ export function AccountsPage({ accounts, platforms, onAccountsChanged }: Account
                 )
               })}
             </HStack>
-          </FormControl>
-          <FormControl>
-            <FormLabel fontSize="sm">Label</FormLabel>
+          </Field.Root>
+          <Field.Root>
+            <Field.Label fontSize="sm">Label</Field.Label>
             <Input placeholder="e.g. Studio page" value={label} onChange={(e) => setLabel(e.target.value)} />
-          </FormControl>
-          <Button colorScheme="teal" onClick={handleAdd} isDisabled={!platformId}>
+          </Field.Root>
+          <Button colorPalette="teal" onClick={handleAdd} disabled={!platformId}>
             Add account
           </Button>
         </VStack>
@@ -160,7 +146,7 @@ export function AccountsPage({ accounts, platforms, onAccountsChanged }: Account
             suspended={channelCapture !== null}
             headerActions={
               platformOf(openAccount.platform)?.supportsChannels ? (
-                <Button size="xs" colorScheme="teal" variant="outline" onClick={() => handleAddCurrentChannel(openAccount)}>
+                <Button size="xs" colorPalette="teal" variant="outline" onClick={() => handleAddCurrentChannel(openAccount)}>
                   Add current channel
                 </Button>
               ) : undefined
@@ -168,7 +154,7 @@ export function AccountsPage({ accounts, platforms, onAccountsChanged }: Account
           />
         ) : (
           <>
-            <Heading size="sm" mb={3} flexShrink={0}>
+            <Heading size="md" mb={3} flexShrink={0}>
               Your accounts
             </Heading>
             {accounts.length === 0 ? (
@@ -177,20 +163,19 @@ export function AccountsPage({ accounts, platforms, onAccountsChanged }: Account
               </Text>
             ) : (
               <Box overflowY="auto" flex="1">
-                <Wrap spacing={4}>
+                <Flex wrap="wrap" gap={4}>
                   {accounts.map((account) => (
-                    <WrapItem key={account.id}>
-                      <AccountCard
-                        account={account}
-                        platform={platformOf(account.platform)}
-                        signedIn={sessionStatus[account.id]}
-                        onToggleOpen={() => setOpenAccountId(account.id)}
-                        onRemove={() => handleRemove(account.id)}
-                        onManageChannels={() => setChannelsAccountId(account.id)}
-                      />
-                    </WrapItem>
+                    <AccountCard
+                      key={account.id}
+                      account={account}
+                      platform={platformOf(account.platform)}
+                      signedIn={sessionStatus[account.id]}
+                      onToggleOpen={() => setOpenAccountId(account.id)}
+                      onRemove={() => handleRemove(account.id)}
+                      onManageChannels={() => setChannelsAccountId(account.id)}
+                    />
                   ))}
-                </Wrap>
+                </Flex>
               </Box>
             )}
           </>
