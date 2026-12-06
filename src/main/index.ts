@@ -1,9 +1,10 @@
-import { app, shell, BrowserWindow } from 'electron'
+import { app, shell, BrowserWindow, ipcMain } from 'electron'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import { initViewManager } from './viewManager'
 import { registerIpcHandlers } from './ipc'
 import { createTray } from './tray'
+import { initUpdates } from './updates'
 import { IPC } from '../shared/ipc'
 
 // Real quits only happen via the tray's "Quit" item or an OS-level shutdown —
@@ -64,6 +65,12 @@ app.whenReady().then(() => {
   })
 
   registerIpcHandlers()
+  initUpdates()
+  // Release pages only (the update menu's link): https, nothing else.
+  ipcMain.handle(IPC.openExternal, (_, url: unknown) => {
+    if (typeof url === 'string' && url.startsWith('https://')) return shell.openExternal(url)
+    return undefined
+  })
   const mainWindow = createWindow()
 
   createTray(mainWindow, {

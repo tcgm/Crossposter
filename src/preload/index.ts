@@ -1,6 +1,6 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import { IPC } from '../shared/ipc'
-import type { Account, PlatformDef, PlatformId, PostDraft, PostResult } from '../shared/types'
+import type { Account, PlatformDef, PlatformId, PostDraft, PostResult, UpdateStatus } from '../shared/types'
 
 const api = {
   accounts: {
@@ -34,6 +34,19 @@ const api = {
     // documented replacement for turning a renderer-side dropped/picked File
     // back into a real filesystem path we can hand to CDP later.
     getPathForFile: (file: File): string => webUtils.getPathForFile(file)
+  },
+  updates: {
+    status: (): Promise<UpdateStatus> => ipcRenderer.invoke(IPC.updateStatus),
+    check: (): Promise<void> => ipcRenderer.invoke(IPC.updateCheck),
+    install: (): Promise<void> => ipcRenderer.invoke(IPC.updateInstall),
+    onStatus: (callback: (status: UpdateStatus) => void): (() => void) => {
+      const listener = (_: unknown, status: UpdateStatus): void => callback(status)
+      ipcRenderer.on(IPC.updateStatusChanged, listener)
+      return () => ipcRenderer.removeListener(IPC.updateStatusChanged, listener)
+    }
+  },
+  app: {
+    openExternal: (url: string): Promise<void> => ipcRenderer.invoke(IPC.openExternal, url)
   },
   tray: {
     // Fires when the tray's "New Post" action is used, so the renderer can jump

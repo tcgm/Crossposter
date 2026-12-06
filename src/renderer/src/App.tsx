@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { Account, PlatformDef } from '@shared/types'
 import { ComposerPage } from './pages/ComposerPage'
 import { AccountsPage } from './pages/AccountsPage'
+import { UpdateControl } from './components/UpdateControl'
 
 type TabId = 'compose' | 'accounts'
 const COMPOSE_TAB: TabId = 'compose'
@@ -56,6 +57,7 @@ function App(): React.JSX.Element {
           <Tabs.Trigger value="compose">Compose</Tabs.Trigger>
           <Tabs.Trigger value="accounts">Accounts</Tabs.Trigger>
         </Tabs.List>
+        <UpdateControl />
         <Button size="sm" colorPalette="teal" variant="outline" onClick={startNewPost}>
           <FaPlus size="0.7em" />
           New Post

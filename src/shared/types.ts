@@ -69,3 +69,26 @@ export interface PostResult {
    */
   debugSnapshot?: string
 }
+
+/** The update check's state, as the main process pushes it to the renderer (see src/main/updates.ts). */
+export interface UpdateStatus {
+  /** this copy's version */
+  version: string
+  /** the "latest release" API this copy checks, or null when it doesn't check */
+  feed: string | null
+  /** a newer release, when the last check found one */
+  available: {
+    version: string
+    name: string
+    /** its release page */
+    url: string
+    /** this copy can download and install it itself (either Windows setup, a Linux AppImage) */
+    installable: boolean
+  } | null
+  checking: boolean
+  checkedAt: number | null
+  /** why the last check failed (offline, no release yet) */
+  error: string | null
+  /** downloading the update, or why installing it failed */
+  install: { percent: number } | { error: string } | null
+}

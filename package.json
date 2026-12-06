@@ -48,5 +48,8 @@
   },
   "allowScripts": {
     "electron@45.6.1": true
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
   }
 }

@@ -47,6 +47,17 @@ module.exports = {
   directories: {
     buildResources: 'build'
   },
+
+  // Update files: with a publish target, electron-builder writes latest.yml /
+  // latest-linux.yml / latest-mac.yml next to the installers, and CI uploads them
+  // with the rest (electron-builder itself never publishes: --publish never).
+  // scripts/package.mjs sets the URL to this version's release on the repository
+  // being built; the app installs from the release its update check finds, on
+  // that same server (src/main/updates.ts).
+  publish: {
+    provider: 'generic',
+    url: 'https://updates.invalid/'
+  },
   files: [
     '!**/.vscode/*',
     '!src/*',

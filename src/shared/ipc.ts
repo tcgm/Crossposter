@@ -12,6 +12,12 @@ export const IPC = {
   viewHide: 'view:hide',
   viewGetCurrentPage: 'view:getCurrentPage',
   postFillDraft: 'post:fillDraft',
+  updateStatus: 'update:status',
+  updateCheck: 'update:check',
+  updateInstall: 'update:install',
+  openExternal: 'app:openExternal',
+  // Main → renderer only: the update status changed.
+  updateStatusChanged: 'update:status-changed',
   // Main → renderer only (no invoke/handle pair): fired when the tray's "New
   // Post" action is used.
   trayNewPost: 'tray:new-post'

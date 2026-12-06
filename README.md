@@ -37,6 +37,12 @@ cookies, exactly like a normal logged-in browser tab.
 - **Multiple accounts per platform**, each in its own isolated session.
 - **System tray**: closing the window hides it and Crossposter keeps running with every
   session still logged in. Double-click the tray icon for a new post.
+- **Updates**: installed copies check the GitHub releases for a newer version at
+  startup and every 12 hours; an **Update** button appears in the header. Installed
+  Windows copies (either setup), Linux AppImages and Linux .deb installs download,
+  verify and install it themselves and restart (the .deb asks for your password, as
+  any package install does); the portable exe and macOS open the release page.
+  Click the version number in the header to check now.
 - **Debug snapshots**: if a fill or image attach fails, the app captures what was
   actually on the page (URL, interactive elements, an HTML excerpt), so a broken
   selector can be diagnosed from what the site really rendered.
@@ -119,6 +125,22 @@ npm run package   # same pipeline, without the version bump/commit/tag
 produce (on Windows: `win` + `linux`). It also makes sure `build/icon.png` is at least
 256×256 before packaging, upscaling with ImageMagick if needed. The version is only
 bumped after the builds succeed.
+
+### Updates
+
+[src/main/updates.ts](src/main/updates.ts) (ported from Humbler) reads the
+"latest release" API of the repository the build came from: on Actions, the repository
+being built; locally, the `origin` remote. [scripts/package.mjs](scripts/package.mjs)
+bakes that feed into the packaged app (`crossposter.releaseFeed` in its package.json).
+Set `CROSSPOSTER_RELEASE_FEED` to use a different feed (GitHub or Gitea, several
+separated by spaces), or `none` to build without update checks. Running from source
+never checks unless `CROSSPOSTER_CHECK_UPDATES=1`.
+
+Installing uses `electron-updater` with the release's `latest.yml` /
+`latest-linux.yml` (written by electron-builder and uploaded by CI next to the
+installers), so the download is checksum-verified before it's installed.
+`latest-linux.yml` lists both the AppImage and the .deb; the packaging script fails if
+either is missing from it.
 
 ### GitHub Actions
 
