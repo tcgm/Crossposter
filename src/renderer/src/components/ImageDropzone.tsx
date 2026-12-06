@@ -39,7 +39,7 @@ export function ImageDropzone({ images, onChange }: ImageDropzoneProps): React.J
         bg={dragOver ? 'teal.900' : 'gray.800'}
         borderRadius="lg"
         px={4}
-        py={6}
+        py={2}
         textAlign="center"
         cursor="pointer"
         transition="background 0.1s, border-color 0.1s"

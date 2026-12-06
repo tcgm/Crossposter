@@ -25,6 +25,8 @@ interface RichTextEditorProps {
    * BrowserView elsewhere on the page (which always paints above regular web
    * content) can use this to hide it while the modal is up. */
   onLinkModalChange?: (open: boolean) => void
+  /** Grow to fill a flex-column parent instead of the default 200-380px height. */
+  fill?: boolean
 }
 
 export function RichTextEditor({
@@ -32,7 +34,8 @@ export function RichTextEditor({
   richText,
   onChange,
   onDropFiles,
-  onLinkModalChange
+  onLinkModalChange,
+  fill = false
 }: RichTextEditorProps): React.JSX.Element {
   const [linkModalOpen, setLinkModalOpenState] = useState(false)
   function setLinkModalOpen(open: boolean): void {
@@ -75,7 +78,7 @@ export function RichTextEditor({
     onUpdate: ({ editor: e }) => onChange(e.getHTML(), e.getText())
   })
 
-  if (!editor) return <Box minH="180px" />
+  if (!editor) return <Box minH="180px" flex={fill ? '1' : undefined} />
   // TS narrowing from the guard above doesn't flow into nested function
   // declarations below — capture a non-null local instead.
   const activeEditor = editor
@@ -96,14 +99,19 @@ export function RichTextEditor({
   }
 
   return (
-    <Box borderWidth="1px" borderColor="gray.700" borderRadius="lg" overflow="hidden">
+    <Box
+      borderWidth="1px"
+      borderColor="gray.700"
+      borderRadius="lg"
+      overflow="hidden"
+      {...(fill ? { flex: '1', minH: 0, display: 'flex', flexDirection: 'column' } : {})}
+    >
       {richText && <Toolbar editor={editor} onOpenLink={openLinkModal} />}
       <Box
         className="cp-editor-wrap"
         px={4}
         py={3}
-        minH="200px"
-        maxH="380px"
+        {...(fill ? { flex: '1', minH: 0 } : { minH: '200px', maxH: '380px' })}
         overflowY="auto"
         cursor="text"
         onClick={(e) => {

@@ -1,4 +1,4 @@
-import { Button, Flex, HStack, Heading, Tabs } from '@chakra-ui/react'
+import { Button, HStack, Heading, Tabs } from '@chakra-ui/react'
 import { FaPlus } from 'react-icons/fa'
 import { useCallback, useEffect, useState } from 'react'
 import type { Account, PlatformDef } from '@shared/types'
@@ -33,36 +33,41 @@ function App(): React.JSX.Element {
   useEffect(() => window.api.tray.onNewPost(startNewPost), [])
 
   return (
-    <Flex direction="column" h="100%" px={8} py={6} overflow="hidden">
-      <HStack mb={6} justify="space-between" flexShrink={0}>
-        <Heading size="xl">Crossposter</Heading>
+    // Exactly the window, 100vw x 100vh, never more: a fixed header row, and the
+    // active tab gets everything below it. Each page divides that space itself;
+    // panels scroll internally, the window never does.
+    <Tabs.Root
+      value={tab}
+      onValueChange={(e) => setTab(e.value as TabId)}
+      w="100vw"
+      h="100vh"
+      px={6}
+      pb={5}
+      display="flex"
+      flexDirection="column"
+      overflow="hidden"
+      colorPalette="blue"
+    >
+      <HStack gap={8} flexShrink={0} borderBottomWidth="1px" borderColor="border">
+        <Heading size="lg" whiteSpace="nowrap">
+          Crossposter
+        </Heading>
+        <Tabs.List flex="1" borderBottomWidth={0} alignSelf="stretch">
+          <Tabs.Trigger value="compose">Compose</Tabs.Trigger>
+          <Tabs.Trigger value="accounts">Accounts</Tabs.Trigger>
+        </Tabs.List>
         <Button size="sm" colorPalette="teal" variant="outline" onClick={startNewPost}>
           <FaPlus size="0.7em" />
           New Post
         </Button>
       </HStack>
-
-      <Tabs.Root
-        value={tab}
-        onValueChange={(e) => setTab(e.value as TabId)}
-        flex="1"
-        minH={0}
-        display="flex"
-        flexDirection="column"
-        colorPalette="blue"
-      >
-        <Tabs.List flexShrink={0}>
-          <Tabs.Trigger value="compose">Compose</Tabs.Trigger>
-          <Tabs.Trigger value="accounts">Accounts</Tabs.Trigger>
-        </Tabs.List>
-        <Tabs.Content value="compose" flex="1" minH={0} overflow="hidden" p={0} pt={6}>
-          <ComposerPage accounts={accounts} platforms={platforms} resetSignal={newPostSignal} />
-        </Tabs.Content>
-        <Tabs.Content value="accounts" flex="1" minH={0} overflow="hidden" p={0} pt={6}>
-          <AccountsPage accounts={accounts} platforms={platforms} onAccountsChanged={refreshAccounts} />
-        </Tabs.Content>
-      </Tabs.Root>
-    </Flex>
+      <Tabs.Content value="compose" flex="1" minH={0} overflow="hidden" p={0} pt={4}>
+        <ComposerPage accounts={accounts} platforms={platforms} resetSignal={newPostSignal} />
+      </Tabs.Content>
+      <Tabs.Content value="accounts" flex="1" minH={0} overflow="hidden" p={0} pt={4}>
+        <AccountsPage accounts={accounts} platforms={platforms} onAccountsChanged={refreshAccounts} />
+      </Tabs.Content>
+    </Tabs.Root>
   )
 }
 

@@ -1,6 +1,6 @@
-import { Badge, Box, Button, Checkbox, Field, Flex, HStack, Heading, IconButton, Input, Text, VStack } from '@chakra-ui/react'
+import { Badge, Box, Button, Checkbox, Field, Flex, HStack, IconButton, Input, Text, VStack } from '@chakra-ui/react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { FaList, FaThLarge } from 'react-icons/fa'
+import { FaInfoCircle, FaList, FaThLarge } from 'react-icons/fa'
 import type { Account, DiscordChannel, PlatformDef, PostDraft, PostImage, PostResult, PostStatus } from '@shared/types'
 import { SessionPanel } from '../components/SessionPanel'
 import { RichTextEditor } from '../components/RichTextEditor'
@@ -246,17 +246,32 @@ export function ComposerPage({ accounts, platforms, resetSignal }: ComposerPageP
   const hasContent = bodyText.trim().length > 0
 
   return (
-    <Flex gap={8} h="full">
-      <VStack align="stretch" gap={6} w="440px" flexShrink={0} overflowY="auto" pr={1}>
-        <Heading size="md">Compose</Heading>
-        <Field.Root>
-          <Field.Label fontSize="sm">Title (used only where the platform supports it)</Field.Label>
-          <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Optional title" />
+    <Flex gap={6} h="full" minH={0}>
+      {/* Sized to the window: the editor and the destination list share the height
+          left after the fixed parts, so the column fits without scrolling. Only a
+          window too short for their minimums (editor 140px, list 120px; the list never takes more than 40%) makes the column itself scroll. */}
+      <Flex direction="column" gap={3} w="clamp(340px, 32vw, 560px)" flexShrink={0} minH={0} overflowY="auto" pr={1}>
+        <Field.Root flexShrink={0}>
+          <Field.Label fontSize="sm">Title</Field.Label>
+          <Input
+            size="sm"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="Optional, used only where the platform supports it"
+          />
         </Field.Root>
-        <Field.Root>
-          <Field.Label fontSize="sm">Post body</Field.Label>
-          <Box w="full">
+        <Field.Root flex="1 1 0">
+          <Field.Label fontSize="sm">
+            Post body
+            <Tooltip content="Formatting sends as-is to platforms that support it (Patreon); everywhere else it's flattened to plain text automatically.">
+              <Box as="span" color="gray.500" display="inline-flex" cursor="help">
+                <FaInfoCircle size="0.85em" />
+              </Box>
+            </Tooltip>
+          </Field.Label>
+          <Box w="full" flex="1" minH="140px" display="flex" flexDirection="column">
           <RichTextEditor
+            fill
             key={editorKey}
             richText
             onChange={(html, text) => {
@@ -267,11 +282,7 @@ export function ComposerPage({ accounts, platforms, resetSignal }: ComposerPageP
             onLinkModalChange={setLinkModalOpen}
           />
           </Box>
-          <Text fontSize="xs" color="gray.500" mt={2}>
-            Formatting sends as-is to platforms that support it (Patreon); everywhere else it's flattened to plain
-            text automatically.
-          </Text>
-          <HStack justify="space-between" mt={2} w="full">
+          <HStack justify="space-between" mt={1} w="full" flexShrink={0}>
             <Text fontSize="xs" color="gray.500">
               {tightestLimit ? `Tightest limit among selected: ${tightestLimit} chars` : 'No character limit for current selection'}
             </Text>
@@ -282,15 +293,15 @@ export function ComposerPage({ accounts, platforms, resetSignal }: ComposerPageP
           </HStack>
         </Field.Root>
 
-        <Field.Root>
+        <Field.Root flexShrink={0}>
           <Field.Label fontSize="sm">Images</Field.Label>
           <Box w="full">
             <ImageDropzone images={images} onChange={setImages} />
           </Box>
         </Field.Root>
 
-        <Box>
-          <HStack justify="space-between" mb={1}>
+        <Flex direction="column" flex="0 1 auto" minH="120px" maxH="40%">
+          <HStack justify="space-between" mb={1} flexShrink={0}>
             <Text fontSize="sm" fontWeight="medium">
               Send to
             </Text>
@@ -327,7 +338,7 @@ export function ComposerPage({ accounts, platforms, resetSignal }: ComposerPageP
           )}
 
           {sendTargets.length > 0 && viewMode === 'list' && (
-            <VStack align="stretch" gap={3}>
+            <VStack align="stretch" gap={2} overflowY="auto" minH={0} pr={1}>
               {sendTargets.map((target) => {
                 const platform = platformOf(target.account.platform)
                 const result = results[target.key]
@@ -337,7 +348,9 @@ export function ComposerPage({ accounts, platforms, resetSignal }: ComposerPageP
                   <HStack
                     key={target.key}
                     bg="gray.800"
-                    p={3}
+                    px={3}
+                    py={1.5}
+                    flexShrink={0}
                     borderRadius="lg"
                     justify="space-between"
                     borderWidth="1px"
@@ -365,15 +378,13 @@ export function ComposerPage({ accounts, platforms, resetSignal }: ComposerPageP
                         <Checkbox.HiddenInput tabIndex={-1} />
                         <Checkbox.Control />
                       </Checkbox.Root>
-                      <PlatformIcon platform={target.account.platform} color={platform?.color} />
-                      <Box minW={0}>
-                        <Text fontSize="sm" fontWeight="medium" lineClamp={1}>
-                          {target.label}
-                        </Text>
-                        <Text fontSize="xs" color="gray.500">
+                      <PlatformIcon platform={target.account.platform} color={platform?.color} boxSize="24px" />
+                      <Text fontSize="sm" fontWeight="medium" lineClamp={1} minW={0}>
+                        {target.label}
+                        <Text as="span" fontSize="xs" fontWeight="normal" color="gray.500" ms={2}>
                           {target.subtitle}
                         </Text>
-                      </Box>
+                      </Text>
                     </HStack>
                     <HStack gap={2} onClick={(e) => e.stopPropagation()}>
                       {result && <StatusBadge result={result} />}
@@ -398,7 +409,7 @@ export function ComposerPage({ accounts, platforms, resetSignal }: ComposerPageP
           )}
 
           {sendTargets.length > 0 && viewMode === 'grid' && (
-            <Flex wrap="wrap" gap={3}>
+            <Flex wrap="wrap" gap={3} overflowY="auto" minH={0} alignContent="flex-start">
               {sendTargets.map((target) => {
                 const platform = platformOf(target.account.platform)
                 const result = results[target.key]
@@ -422,10 +433,10 @@ export function ComposerPage({ accounts, platforms, resetSignal }: ComposerPageP
               })}
             </Flex>
           )}
-        </Box>
+        </Flex>
 
         {queueActive ? (
-          <VStack align="stretch" gap={2}>
+          <VStack align="stretch" gap={2} flexShrink={0}>
             <Text fontSize="xs" color="gray.400">
               Filled {queueIndex + 1} of {sendQueue.length} — review "{sendQueue[queueIndex].label}" on the right
               and click Post yourself, then continue.
@@ -449,13 +460,14 @@ export function ComposerPage({ accounts, platforms, resetSignal }: ComposerPageP
           <Button
             colorPalette="teal"
             size="lg"
+            flexShrink={0}
             disabled={selectedTargets.length === 0 || !hasContent}
             onClick={startSendQueue}
           >
             Send to {selectedTargets.length || ''} selected destination{selectedTargets.length === 1 ? '' : 's'}
           </Button>
         )}
-      </VStack>
+      </Flex>
 
       <Box flex="1" minW={0}>
         {reviewAccount ? (

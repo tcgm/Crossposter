@@ -26,7 +26,7 @@ export function AccountCard({
 }: AccountCardProps): React.JSX.Element {
   return (
     <Box
-      w="180px"
+      w="full"
       bg="gray.800"
       borderWidth="1px"
       borderColor="transparent"

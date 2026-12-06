@@ -1,4 +1,4 @@
-import { Box, Button, Field, Flex, HStack, Heading, Input, Text, VStack } from '@chakra-ui/react'
+import { Box, Button, Field, Flex, Grid, HStack, Heading, Input, Text, VStack } from '@chakra-ui/react'
 import { useCallback, useEffect, useState } from 'react'
 import type { Account, PlatformDef, PlatformId } from '@shared/types'
 import { SessionPanel } from '../components/SessionPanel'
@@ -85,17 +85,17 @@ export function AccountsPage({ accounts, platforms, onAccountsChanged }: Account
   }
 
   return (
-    <Flex gap={8} h="full">
-      {/* Narrow and fixed — just the add-account form, never competing with the
-          account grid for vertical space. */}
-      <Box w="300px" flexShrink={0}>
+    <Flex gap={6} h="full" minH={0}>
+      {/* Narrow: just the add-account form, never competing with the account grid
+          for space. Scrolls itself only in a very short window. */}
+      <Box w="clamp(260px, 22vw, 340px)" flexShrink={0} minH={0} overflowY="auto">
         <Heading size="md" mb={3}>
           Add an account
         </Heading>
         <VStack align="stretch" gap={4} bg="gray.800" p={5} borderRadius="lg">
           <Field.Root>
             <Field.Label fontSize="sm">Platform</Field.Label>
-            <HStack gap={3}>
+            <HStack gap={3} wrap="wrap">
               {platforms.map((p) => {
                 const isSelected = platformId === p.id
                 return (
@@ -162,8 +162,9 @@ export function AccountsPage({ accounts, platforms, onAccountsChanged }: Account
                 No accounts yet — add one on the left.
               </Text>
             ) : (
-              <Box overflowY="auto" flex="1">
-                <Flex wrap="wrap" gap={4}>
+              <Box overflowY="auto" flex="1" minH={0}>
+                {/* Cards stretch to fill each row, so the grid spans the full width. */}
+                <Grid templateColumns="repeat(auto-fit, minmax(190px, 1fr))" gap={4}>
                   {accounts.map((account) => (
                     <AccountCard
                       key={account.id}
@@ -175,7 +176,7 @@ export function AccountsPage({ accounts, platforms, onAccountsChanged }: Account
                       onManageChannels={() => setChannelsAccountId(account.id)}
                     />
                   ))}
-                </Flex>
+                </Grid>
               </Box>
             )}
           </>
