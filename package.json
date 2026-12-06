@@ -3,7 +3,7 @@
   "version": "0.8.0",
   "description": "Author a post once, then push it to your logged-in social accounts (Patreon, Bluesky, Twitter/X) via embedded browser sessions - no APIs.",
   "main": "./out/main/index.js",
-  "author": "TCGM",
+  "author": "TCGM <thecrazygamemaster@gmail.com>",
   "private": true,
   "scripts": {
     "start": "npm run dev",

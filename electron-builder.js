@@ -7,7 +7,7 @@ const pkg = require('./package.json')
 
 const DEFAULT_AUTHOR_NAME = 'TCGM'
 const DEFAULT_MAINTAINER_EMAIL = 'thecrazygamemaster@gmail.com'
-const DEFAULT_HOMEPAGE = 'http://192.168.1.11:14000/TCGM/Crossposter'
+const DEFAULT_HOMEPAGE = 'https://github.com/tcgm/Crossposter'
 
 /** Accepts package.json's `author` as a string ("Name <email>" or "Name"), an
  * { name, email } object, or nothing, and always returns a filled-in { name, email }. */
@@ -94,6 +94,9 @@ module.exports = {
   // options below for the "mini" variant (see that file). Building full + mini + portable is
   // npm run package:win.
   nsis: {
+    // Pinned to the installer GUID of earlier releases (it was derived from a previous appId), so new
+    // installers keep upgrading existing installs in place instead of adding a second entry.
+    guid: 'db08e3f2-3735-5e14-abd7-c478624be711',
     oneClick: false,
     allowToChangeInstallationDirectory: true,
     artifactName: '${name}-${version}-setup.${ext}',
